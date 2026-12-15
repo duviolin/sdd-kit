@@ -120,3 +120,18 @@ def test_relatorio_de_subagente_nao_conta_como_palavra_do_humano(git_repo):
     assert not (git_repo / ".sdd" / "merge-approval").exists()
     run_hook("sdd-prompt.py", prompt(git_repo, "li o relatório, <b>pode mergear</b>"))
     assert (git_repo / ".sdd" / "merge-approval").exists()
+
+
+def test_merge_guard_segue_o_checkout_dentro_do_mesmo_comando(git_repo, git):
+    # caso real do teste no Mac: da branch da feature, checkout main && merge
+    config(git_repo, merge_guard=True)
+    git(git_repo, "checkout", "-q", "-b", "feat/x")
+    for cmd in ("git checkout main && git merge --no-ff feat/x",
+                "git switch main; git merge feat/x -m ok",
+                "git checkout main && git pull --no-rebase origin feat/x",
+                "git checkout main && git cherry-pick abc123"):
+        code, err = run_hook("sdd-guard.py", bash(git_repo, cmd))
+        assert code == 2, cmd
+    # criar branch nova a partir da main não é merge
+    assert run_hook("sdd-guard.py", bash(git_repo, "git checkout -b feat/y main"))[0] == 0
+    assert run_hook("sdd-guard.py", bash(git_repo, "git checkout main && git log -1"))[0] == 0

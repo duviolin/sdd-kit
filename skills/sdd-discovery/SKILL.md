@@ -13,6 +13,16 @@ description: >-
 
 Cria/atualiza `architecture.md` na raiz do projeto: visão técnica **real e atual** (não aspiracional).
 
+## Antes de tudo: modelo da fase (obrigatório)
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model discovery`. Se o modelo indicado for
+**o mesmo desta sessão**, seguir normalmente. Se for **outro**, é **obrigatório** fazer o trabalho da fase num
+subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
+dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
+algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
+frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-discovery`; quando a skill dispara sozinha, a
+sessão mantém o modelo dela, por isso a delegação.)
+
 ## Passos
 
 1. Ler `architecture.md` se já existir (é documento vivo — atualizar, não recriar do zero).
@@ -32,13 +42,3 @@ Cria/atualiza `architecture.md` na raiz do projeto: visão técnica **real e atu
   CONTRIBUTING, padrões do código) em "Restrições e convenções" — o SDD deve segui-las.
 - Não inventar arquitetura desejada; descrever a que existe, marcando gaps como tal.
 - Próximo passo natural: `sdd-requirements`.
-
-## Modelo da fase
-
-Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model discovery`. Se o modelo indicado for
-**o mesmo desta sessão**, seguir normalmente. Se for **outro**, fazer o trabalho da fase num
-subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
-dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
-algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
-frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-discovery`; quando a skill dispara sozinha, a
-sessão mantém o modelo dela, por isso a delegação.)

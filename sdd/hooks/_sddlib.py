@@ -257,7 +257,11 @@ def bash_writes_outside(root, cmd, allowed):
 # ---------------------------------------------------------------- trava / merge ---------------
 
 def merge_commands(cmd, current, protected):
-    """Lista os trechos do comando que fazem merge/push em branch protegida."""
+    """Lista os trechos do comando que fazem merge/push em branch protegida.
+
+    Acompanha `git checkout/switch <branch>` dentro do próprio comando: `git checkout main &&
+    git merge feat/x`, disparado de uma branch de feature, também conta como merge na main.
+    """
     hits = []
     for seg, _ in _segments(cmd):
         toks = _tokens(seg)
@@ -272,7 +276,11 @@ def merge_commands(cmd, current, protected):
                 hits.append(seg)
         elif prog == "git" and plain:
             sub = plain[0]
-            if sub == "merge" and current in protected:
+            if sub in ("checkout", "switch") and len(plain) >= 2 and not any(
+                    a in ("-b", "-B", "-c", "-C", "--orphan") for a in args):
+                current = plain[1]  # a partir daqui, o comando está nessa branch
+                continue
+            if sub in ("merge", "pull", "rebase", "cherry-pick", "am") and current in protected:
                 hits.append(seg)
             elif sub == "push":
                 refs = plain[2:] if len(plain) > 2 else []

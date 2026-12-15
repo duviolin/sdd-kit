@@ -16,6 +16,16 @@ cruzando os **transcripts locais** do Claude Code com os **artefatos SDD** do re
 
 Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **não envia nada**.
 
+## Antes de tudo: modelo da fase (obrigatório)
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model report`. Se o modelo indicado for
+**o mesmo desta sessão**, seguir normalmente. Se for **outro**, é **obrigatório** fazer o trabalho da fase num
+subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
+dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
+algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
+frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-report`; quando a skill dispara sozinha, a
+sessão mantém o modelo dela, por isso a delegação.)
+
 ## Escopo
 
 - **Feature:** relatório de uma feature — usa a branch da feature (`feat|fix|chore/<slug>`) e
@@ -64,13 +74,3 @@ Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **nã
   que faltou** — não bloquear.
 - O `report.md` é um registro auditável; deve se sustentar sozinho, sem depender da conversa.
 - Não altera artefatos de outras skills; só escreve `report.md`. Não precisa de lock nem de branch dona.
-
-## Modelo da fase
-
-Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model report`. Se o modelo indicado for
-**o mesmo desta sessão**, seguir normalmente. Se for **outro**, fazer o trabalho da fase num
-subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
-dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
-algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
-frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-report`; quando a skill dispara sozinha, a
-sessão mantém o modelo dela, por isso a delegação.)

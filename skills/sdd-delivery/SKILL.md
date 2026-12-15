@@ -12,6 +12,16 @@ description: >-
 
 Executa as tasks de `specs/<NNN>-<slug>/tasks.md` a partir dos artefatos reais do projeto.
 
+## Antes de tudo: modelo da fase (obrigatório)
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model delivery`. Se o modelo indicado for
+**o mesmo desta sessão**, seguir normalmente. Se for **outro**, é **obrigatório** fazer o trabalho da fase num
+subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
+dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
+algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
+frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-delivery`; quando a skill dispara sozinha, a
+sessão mantém o modelo dela, por isso a delegação.)
+
 ## Pré-condição
 
 - Existir `tasks.md` com tasks. Ler `constitution.md`, `requirements.md`, `design.md` e `tasks.md`.
@@ -24,7 +34,8 @@ Ler `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py autonomy` (padrão `tas
 
 - **task** (padrão) — uma task por turno; parar a cada task e esperar o "segue".
 - **phase** — fazer **todas** as tasks em sequência, cada uma fechada com evidência, e parar
-  só no fim do delivery, antes do `sdd-acceptance`, mostrando a tabela-resumo.
+  só no fim do delivery, antes do `sdd-acceptance`, mostrando a tabela-resumo. **Não** perguntar
+  "posso seguir?" entre as tasks: a resposta já foi dada na configuração.
 - **acceptance** — como `phase`, e já emendar o `sdd-acceptance`; parar no veredito.
 
 Em qualquer modo: task sem evidência **interrompe** a sequência (fica `blocked` e para), e
@@ -64,13 +75,3 @@ necessidade nova fora do escopo também para. A aprovação dos requisitos nunca
 ## Estado (lock)
 
 - Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **esta worktree** já estiver presa a outra feature, parar e avisar (features em paralelo rodam cada uma na sua worktree). Ao iniciar/fechar esta etapa, atualizar a trava (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py lock update <feature> --phase <etapa> [--task ...]`) e a linha da feature no `state.md`, e registrar o evento em `specs/HISTORY.md` com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py log <feature> <etapa> <evento>` (nunca no `state.md`).
-
-## Modelo da fase
-
-Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model delivery`. Se o modelo indicado for
-**o mesmo desta sessão**, seguir normalmente. Se for **outro**, fazer o trabalho da fase num
-subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
-dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
-algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
-frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-delivery`; quando a skill dispara sozinha, a
-sessão mantém o modelo dela, por isso a delegação.)

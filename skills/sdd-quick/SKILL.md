@@ -18,6 +18,16 @@ Grava `specs/<id>/quick.md`.
 
 Utilitário: `CTL="python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py"` (na raiz do projeto).
 
+## Antes de tudo: modelo da fase (obrigatório)
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model quick`. Se o modelo indicado for
+**o mesmo desta sessão**, seguir normalmente. Se for **outro**, é **obrigatório** fazer o trabalho da fase num
+subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo, o problema e o
+caminho do `quick.md`, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
+algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
+frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-quick`; quando a skill dispara sozinha, a
+sessão mantém o modelo dela, por isso a delegação.)
+
 ## Triagem (decide o modo sozinho)
 
 Usar o **modo leve** quando **todas** valem:
@@ -67,13 +77,3 @@ Em qualquer modo: **sem prova verde não há "pronto"**, e merge continua sendo 
 - Não aproveitar o quick para refatorar ou "já que estou aqui". Achado extra vira item na
   `Fila` do `state.md`.
 - Ao terminar: `$CTL lock release <id>` depois do ok do humano.
-
-## Modelo da fase
-
-Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model quick`. Se o modelo indicado for
-**o mesmo desta sessão**, seguir normalmente. Se for **outro**, fazer o trabalho da fase num
-subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo, o problema e o
-caminho do `quick.md`, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
-algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
-frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-quick`; quando a skill dispara sozinha, a
-sessão mantém o modelo dela, por isso a delegação.)

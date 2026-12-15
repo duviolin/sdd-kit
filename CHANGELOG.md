@@ -39,6 +39,13 @@ iguais (a CI confere), e cada versão publicada ganha uma tag `vX.Y.Z`.
   toda skill (menos `sdd-state`) compara o modelo da fase com o da sessão e, se forem diferentes,
   delega o trabalho a um subagente com o modelo certo. `sddctl.py model` passa a imprimir só
   `<modelo> (<origem>)`. Documentação corrigida no README, na landing e em `model-selection.md`.
+- **`merge_guard` contornado com `git checkout main && git merge …`** disparado de uma branch de
+  feature (achado no teste no Mac). O guard agora acompanha `checkout`/`switch` dentro do próprio
+  comando e também cobre `pull`, `rebase`, `cherry-pick` e `am` na branch protegida.
+- **Fases do perfil econômico rodavam inline em Sonnet.** O modelo pulava a delegação. Agora a
+  seção de modelo é a primeira de cada skill ("obrigatório") e um hook `PostToolUse` em `Skill`
+  devolve ao modelo, logo que a skill carrega, o modelo obrigatório da fase e a autonomia
+  (no delivery em `phase`: não perguntar "posso seguir?" entre as tasks).
 - **Relatório de subagente contava como mensagem do humano.** Subagentes em segundo plano entregam
   o resultado pelo mesmo canal do prompt; o `sdd-prompt` agora ignora esses textos, então um
   relatório com "pode mergear" não libera mais o `merge_guard`. O painel também passou a mostrar o

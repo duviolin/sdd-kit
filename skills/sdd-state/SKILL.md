@@ -22,6 +22,11 @@ Mantém a **fonte de execução** do projeto:
 
 Utilitário: `CTL="python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py"` (rodar na raiz da worktree).
 
+## Modelo da fase
+
+Fazer **inline**, no modelo da sessão: esta skill só roda comandos curtos do `sddctl.py`, e abrir
+um subagente custaria mais do que economiza.
+
 ## Ações
 
 - **status / onde paramos:** `$CTL status` (features ativas em **todas** as worktrees) + `state.md`.
@@ -64,8 +69,3 @@ Utilitário: `CTL="python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py"` (rodar 
   as duas linhas").
 - `.sdd/config.json` guarda as opções do projeto; `$CTL init` cria com os padrões. Ver
   `${CLAUDE_PLUGIN_ROOT}/sdd/README.md`.
-
-## Modelo da fase
-
-Fazer **inline**, no modelo da sessão: esta skill só roda comandos curtos do `sddctl.py`, e abrir
-um subagente custaria mais do que economiza.

@@ -116,3 +116,23 @@ def test_subagente_em_segundo_plano_so_termina_no_relatorio(git_repo):
     assert [e["type"] for e in ev] == ["agent_start", "agent_bg", "agent_end"]
     assert ev[2]["handback"] is True
     assert not any(e["type"] == "human" for e in ev)
+
+
+def test_skill_carregada_recebe_lembrete_de_modelo_e_autonomia(git_repo):
+    (git_repo / ".sdd").mkdir()
+    (git_repo / ".sdd" / "config.json").write_text(json.dumps({"model_profile": "economico",
+                                                               "autonomy": "phase"}))
+    import subprocess
+    def post(skill):
+        p = subprocess.run([sys.executable, str(ROOT / "sdd" / "hooks" / "sdd-events.py")],
+                           input=json.dumps({"hook_event_name": "PostToolUse", "tool_name": "Skill",
+                                             "cwd": str(git_repo), "tool_input": {"skill": skill}}),
+                           capture_output=True, text=True)
+        assert p.returncode == 0
+        return json.loads(p.stdout)["hookSpecificOutput"]["additionalContext"] if p.stdout.strip() else ""
+    ctx = post("sdd-kit:sdd-backlog")
+    assert "haiku" in ctx and "OBRIGATÓRIO" in ctx and 'model: "haiku"' in ctx
+    ctx = post("sdd-delivery")
+    assert "sonnet" in ctx and "posso seguir" in ctx
+    assert post("sdd-state") == ""
+    assert events(git_repo) == []  # lembrete não vira evento

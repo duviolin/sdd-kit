@@ -12,6 +12,16 @@ description: >-
 
 Valida a entrega de `specs/<NNN>-<slug>/` contra o **diff da branch** e emite `acceptance.md`.
 
+## Antes de tudo: modelo da fase (obrigatório)
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model acceptance`. Se o modelo indicado for
+**o mesmo desta sessão**, seguir normalmente. Se for **outro**, é **obrigatório** fazer o trabalho da fase num
+subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
+dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
+algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
+frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-acceptance`; quando a skill dispara sozinha, a
+sessão mantém o modelo dela, por isso a delegação.)
+
 ## Passos
 
 1. Ler `constitution.md`, `requirements.md`, `design.md` e `tasks.md` do `<NNN>-<slug>`.
@@ -49,13 +59,3 @@ Valida a entrega de `specs/<NNN>-<slug>/` contra o **diff da branch** e emite `a
 ## Estado (lock)
 
 - Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **esta worktree** já estiver presa a outra feature, parar e avisar (features em paralelo rodam cada uma na sua worktree). Ao iniciar/fechar esta etapa, atualizar a trava (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py lock update <feature> --phase <etapa> [--task ...]`) e a linha da feature no `state.md`, e registrar o evento em `specs/HISTORY.md` com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py log <feature> <etapa> <evento>` (nunca no `state.md`).
-
-## Modelo da fase
-
-Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model acceptance`. Se o modelo indicado for
-**o mesmo desta sessão**, seguir normalmente. Se for **outro**, fazer o trabalho da fase num
-subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
-dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
-algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
-frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-acceptance`; quando a skill dispara sozinha, a
-sessão mantém o modelo dela, por isso a delegação.)
