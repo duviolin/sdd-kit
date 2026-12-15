@@ -70,6 +70,10 @@ Em qualquer modo: **sem prova verde não há "pronto"**, e merge continua sendo 
 
 ## Modelo da fase
 
-Rodar `$CTL model quick`. Se a saída disser `delegate`, fazer os passos 3–8 num subagente
-(ferramenta Agent) com o modelo indicado, passando este arquivo, o caminho do `quick.md` e o
-problema; revisar o resultado antes de mostrar ao humano. Se disser `inline`, seguir normalmente.
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model quick`. Se o modelo indicado for
+**o mesmo desta sessão**, seguir normalmente. Se for **outro**, fazer o trabalho da fase num
+subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo, o problema e o
+caminho do `quick.md`, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
+algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
+frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-quick`; quando a skill dispara sozinha, a
+sessão mantém o modelo dela, por isso a delegação.)

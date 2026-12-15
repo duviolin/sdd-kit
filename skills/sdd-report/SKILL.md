@@ -46,7 +46,12 @@ Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **nã
      design, acceptance) sobre o total, vs execução (backlog, analyze, delivery, quick) + registro (state).
    - **perfil de modelo** ativo (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py models`), para
      quem ler o relatório saber se o custo veio do `economico`, `equilibrado` ou `maximo`.
-4. **Ler os números, não só listar.** No resumo executivo, dizer o que a métrica significa
+4. **Plano ou API:** ler `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py config billing`. Com
+   `"plan"` (padrão — Pro/Max/Team), o destaque é **consumo** (tokens e fatia de cada modelo) e o valor
+   em US$ aparece como "equivalente a preço de API", deixando claro que não é dinheiro gasto. Com
+   `"api"`, o valor é custo. Mostrar também, por fase, o **modelo que rodou** (`by_phase.*.models`)
+   e apontar fase que rodou num modelo diferente do planejado.
+5. **Ler os números, não só listar.** No resumo executivo, dizer o que a métrica significa
    (ex.: "78% do gasto foi em decisão → o erro foi decidido no texto, barato").
 
 ## Regras
@@ -62,7 +67,10 @@ Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **nã
 
 ## Modelo da fase
 
-Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model report`. Se a saída disser `delegate`, o usuário escolheu outro modelo
-para esta fase (perfil ou override em `.sdd/config.json`): fazer o trabalho da fase num subagente
-(ferramenta Agent) com o modelo indicado, passando este arquivo e os caminhos dos artefatos, e
-revisar o resultado antes de mostrar ao humano. Se disser `inline`, seguir normalmente.
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model report`. Se o modelo indicado for
+**o mesmo desta sessão**, seguir normalmente. Se for **outro**, fazer o trabalho da fase num
+subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
+dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
+algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
+frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-report`; quando a skill dispara sozinha, a
+sessão mantém o modelo dela, por isso a delegação.)

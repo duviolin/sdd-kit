@@ -26,6 +26,19 @@ iguais (a CI confere), e cada versão publicada ganha uma tag `vX.Y.Z`.
 - Modo demonstração (`--demo`, `?demo=1` ou abrir `docs/painel.html` direto), com um roteiro
   simulado de uma feature completa e um bug em paralelo, para GIF e vídeo de divulgação.
   `docs/painel-demo.gif` gerado a partir dele.
+- `billing` em `.sdd/config.json`: `"plan"` (padrão, Pro/Max/Team) faz o painel e o `sdd-report`
+  falarem em **consumo** (tokens e fatia de cada modelo), com o US$ rotulado como "equivalente a
+  preço de API"; `"api"` mostra como custo.
+- `usage.py` informa os modelos que **rodaram** em cada fase (`by_phase.*.models`); o painel mostra
+  isso e avisa quando a fase rodou num modelo diferente do planejado.
+
+### Corrigido
+- **Modelo por fase não trocava quando a skill disparava sozinha.** O `model:` do frontmatter só
+  vale quando a pessoa digita `/sdd-kit:<skill>`; por linguagem natural a sessão mantém o modelo
+  dela (documentado pelo Claude Code). Num teste real, um `sdd-quick` rodou inteiro em Opus. Agora
+  toda skill (menos `sdd-state`) compara o modelo da fase com o da sessão e, se forem diferentes,
+  delega o trabalho a um subagente com o modelo certo. `sddctl.py model` passa a imprimir só
+  `<modelo> (<origem>)`. Documentação corrigida no README, na landing e em `model-selection.md`.
 
 ## [2.0.0] — 2026-12-15
 

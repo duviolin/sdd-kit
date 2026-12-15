@@ -164,7 +164,8 @@ def main():
             "cost_usd": 0.0,
             "unpriced": False,
             "by_model": defaultdict(lambda: {"turns": 0, "tokens": new_tokens(), "cost_usd": 0.0}),
-            "by_phase": defaultdict(lambda: {"turns": 0, "tokens": new_tokens(), "cost_usd": 0.0}),
+            "by_phase": defaultdict(lambda: {"turns": 0, "tokens": new_tokens(), "cost_usd": 0.0,
+                                             "models": defaultdict(float)}),
             "web": {"search": 0, "fetch": 0},
             # tempo: por sessão -> (min_ts, max_ts, prev_ts, active_seconds)
             "_time": defaultdict(lambda: {"min": None, "max": None, "prev": None, "active": 0.0}),
@@ -227,6 +228,7 @@ def main():
         bp["turns"] += 1
         add_tokens(bp["tokens"], tok)
         bp["cost_usd"] += c
+        bp["models"][model] += c
 
         if isinstance(content, list):
             for b in content:
@@ -281,7 +283,8 @@ def main():
                 for m, v in sorted(br["by_model"].items())
             },
             "by_phase": {
-                p: {"turns": v["turns"], "tokens": v["tokens"], "cost_usd": round(v["cost_usd"], 4)}
+                p: {"turns": v["turns"], "tokens": v["tokens"], "cost_usd": round(v["cost_usd"], 4),
+                    "models": {m: round(x, 4) for m, x in sorted(v["models"].items())}}
                 for p, v in sorted(br["by_phase"].items())
             },
         }

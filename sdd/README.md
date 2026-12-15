@@ -101,6 +101,7 @@ e põe os arquivos locais do kit (`.sdd/lock`, `.sdd/merge-approval`, `.sdd/even
 | `living_docs` | `null` | Pasta da spec viva (ex.: `docs/features`), atualizada no aceite. |
 | `gates_dir` | `.sdd/gates` | Onde ficam os gates do projeto. |
 | `events` | `true` | Grava eventos em `.sdd/events.jsonl` para o painel ao vivo. |
+| `billing` | `plan` | `plan` (Pro/Max/Team: painel e relatório falam em consumo) ou `api` (falam em custo). |
 
 ### Gates e guidelines do projeto (extensões)
 

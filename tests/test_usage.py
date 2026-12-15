@@ -57,6 +57,8 @@ def test_agrega_por_branch_modelo_e_fase(tmp_path):
     assert fx["tool_calls"] == 1
     assert set(fx["by_phase"]) == {"requirements", "delivery"}
     assert fx["by_phase"]["delivery"]["turns"] == 2
+    assert set(fx["by_phase"]["delivery"]["models"]) == {"claude-sonnet-5"}
+    assert set(fx["by_phase"]["requirements"]["models"]) == {"claude-opus-4-8"}
     assert set(fx["by_model"]) == {"claude-opus-4-8", "claude-sonnet-5"}
     assert fx["tokens"]["input"] == 1400
     assert fx["tokens"]["cache_write_5m"] == 2000 + 400 * 2

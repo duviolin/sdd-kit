@@ -88,6 +88,7 @@
   .feed { list-style:none; margin:0; padding:0; max-height:420px; overflow:auto; }
   .feed li { display:grid; grid-template-columns:52px 22px 1fr; gap:6px; padding:6px 0;
              border-bottom:1px dashed var(--line); font-size:13px; animation:fadein .3s; }
+  .feed li.empty { display:block; }
   .feed time { color:var(--muted); font-family:var(--mono); font-size:12px; }
   .feed .who { color:var(--muted); }
   .empty { color:var(--muted); font-size:14px; }
@@ -98,6 +99,12 @@
   .row { display:grid; grid-template-columns:96px 1fr 70px; gap:8px; align-items:center; font-size:13px; }
   .row .bar { max-width:none; }
   .row span:last-child { text-align:right; font-family:var(--mono); }
+  .warn { margin-top:12px; padding:10px 12px; border-radius:10px; background:var(--gate-soft);
+          color:var(--gate); border:1px solid var(--gate); font-size:13px; }
+  .note { margin-top:8px; color:var(--muted); font-size:12px; }
+  .share { display:flex; height:10px; border-radius:99px; overflow:hidden; margin-top:10px; background:var(--surface-2); }
+  .share i { display:block; height:100%; }
+  .share i.opus { background:var(--opus); } .share i.sonnet { background:var(--sonnet); } .share i.haiku { background:var(--haiku); }
   table.models { width:100%; border-collapse:collapse; font-size:13px; }
   table.models td { padding:4px 0; border-bottom:1px dashed var(--line); }
   table.models td:last-child { text-align:right; color:var(--muted); font-size:12px; }
@@ -128,8 +135,8 @@
   </div>
   <div>
     <section class="card">
-      <h2>Custo estimado</h2>
-      <div id="cost"><p class="empty">Sem dados de custo.</p></div>
+      <h2 id="cost-title">Consumo</h2>
+      <div id="cost"><p class="empty">Sem dados de consumo ainda.</p></div>
     </section>
     <section class="card">
       <h2>Linha do tempo</h2>
@@ -143,7 +150,8 @@
 </main>
 <footer>
   Lê <code>.sdd/events.jsonl</code> e as travas do projeto via <code>sddctl.py dashboard</code>. Nada sai da máquina.
-  Custo é estimativa (<code>sdd/report/pricing.json</code>). Modo demonstração: <code>?demo=1</code>.
+  Valores em US$ são estimativa a preço de API (<code>sdd/report/pricing.json</code>); no plano Pro/Max o que pesa é o
+  consumo do limite. Modo demonstração: <code>?demo=1</code>.
 </footer>
 
 <script>
@@ -239,18 +247,36 @@ function render(state, mode) {
     || '<li class="empty">Sem eventos ainda.</li>';
 
   const c = state.cost;
-  if (c && c.by_branch) {
-    const phases = {}, byModel = {};
-    for (const b of Object.values(c.by_branch)) {
-      for (const [p, v] of Object.entries(b.by_phase || {})) phases[p] = (phases[p] || 0) + v;
-      for (const [m, v] of Object.entries(b.by_model || {})) byModel[m] = (byModel[m] || 0) + v;
-    }
-    const max = Math.max(0.0001, ...Object.values(phases));
-    const brl = c.fx_to_brl ? ` <small>≈ R$ ${(c.total_usd * c.fx_to_brl).toFixed(2).replace(".", ",")}</small>` : "";
-    $("cost").innerHTML = `<div class="cost-total">US$ ${c.total_usd.toFixed(2)}${brl}</div>
-      <div class="rows">${Object.entries(phases).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([p, v]) =>
-        `<div class="row"><span>${esc(p)}</span><span class="bar"><i style="width:${(v / max * 100).toFixed(0)}%"></i></span><span>$${v.toFixed(2)}</span></div>`).join("")}</div>
-      <div style="margin-top:10px">${Object.entries(byModel).map(([m, v]) => `${badge(m.replace("claude-", ""))} <small>$${v.toFixed(2)}</small>`).join(" ")}</div>`;
+  const plan = (cfg.billing || "plan") !== "api";
+  $("cost-title").textContent = plan ? "Consumo" : "Custo estimado";
+  if (c && c.by_phase) {
+    const fmtTok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " mi" : n >= 1e3 ? Math.round(n / 1e3) + " mil" : String(n);
+    const usd = (v) => "US$ " + v.toFixed(2).replace(".", ",");
+    const phases = Object.entries(c.by_phase).sort((a, b) => b[1].usd - a[1].usd).slice(0, 8);
+    const max = Math.max(0.0001, ...phases.map(([, v]) => plan ? v.tokens : v.usd));
+    const models = Object.entries(c.by_model || {});
+    const totalUsd = Math.max(0.0001, models.reduce((a, [, v]) => a + v.usd, 0));
+    const short = (m) => m.replace("claude-", "");
+    const head = plan
+      ? `<div class="cost-total">${fmtTok(c.tokens || 0)} <small>tokens</small></div>
+         <div class="note">equivalente a preço de API: ${usd(c.total_usd)} — no plano você não paga isso, ele consome o seu limite</div>`
+      : `<div class="cost-total">${usd(c.total_usd)}${c.fx_to_brl ? ` <small>≈ R$ ${(c.total_usd * c.fx_to_brl).toFixed(2).replace(".", ",")}</small>` : ""}</div>`;
+    const share = `<div class="share" title="fatia de cada modelo no consumo (peso pelo preço)">${models.map(([m, v]) =>
+      `<i class="${modelClass(m)}" style="width:${(v.usd / totalUsd * 100).toFixed(1)}%"></i>`).join("")}</div>
+      <div style="margin-top:6px">${models.map(([m, v]) => `${badge(short(m))} <small>${Math.round(v.usd / totalUsd * 100)}%</small>`).join(" ")}</div>`;
+    const rows = phases.map(([p, v]) => {
+      const ran = Object.keys(v.models || {}).map(short);
+      return `<div class="row"><span>${esc(p)}</span><span class="bar"><i style="width:${((plan ? v.tokens : v.usd) / max * 100).toFixed(0)}%"></i></span><span>${plan ? fmtTok(v.tokens) : "$" + v.usd.toFixed(2)}</span></div>
+        <div style="margin:-2px 0 4px 104px">${ran.map((m) => badge(m)).join(" ")}</div>`;
+    }).join("");
+    // fase que rodou num modelo diferente do planejado
+    const fam = (m) => (/opus/.test(m) ? "opus" : /sonnet/.test(m) ? "sonnet" : /haiku/.test(m) ? "haiku" : m);
+    const planned = cfg.models || {};
+    const off = phases.filter(([p, v]) => planned[p] && Object.keys(v.models || {}).length &&
+      !Object.keys(v.models).some((m) => fam(m) === planned[p].model));
+    const warn = off.length ? `<div class="warn">⚠ ${off.map(([p, v]) => `<b>${esc(p)}</b> planejada em ${esc(planned[p].model)}, rodou em ${Object.keys(v.models).map(short).join(", ")}`).join("; ")}.
+      A fase não foi delegada a um subagente. Abra a sessão no modelo certo (<code>claude --model ${esc(planned[off[0][0]].model)}</code>) ou atualize o kit.</div>` : "";
+    $("cost").innerHTML = head + share + `<div class="rows">${rows}</div>` + warn;
   }
 
   const models = cfg.models || {};
@@ -317,8 +343,8 @@ function startDemo() {
   let state, i, t0;
   const reset = () => {
     state = { project: "todo-api (demonstração)", branch: "feat/exportar-csv", locks: [], events: [],
-              config: { profile: "equilibrado", autonomy: "task", quick_autonomy: "acceptance", models },
-              cost: { total_usd: 0, fx_to_brl: 5.2, by_branch: { demo: { by_phase: {}, by_model: {} } } } };
+              config: { profile: "equilibrado", autonomy: "task", quick_autonomy: "acceptance", models, billing: "plan" },
+              cost: { total_usd: 0, tokens: 0, fx_to_brl: 5.2, by_phase: {}, by_model: {} } };
     i = 0; t0 = Date.now() / 1000 - 3600;
   };
   reset();
@@ -333,10 +359,13 @@ function startDemo() {
       } else if (step.drop) {
         state.locks = state.locks.filter((x) => x.feature !== step.drop);
       } else if (step.cost) {
-        const [ph, v, m] = step.cost, b = state.cost.by_branch.demo;
-        b.by_phase[ph] = (b.by_phase[ph] || 0) + v;
-        b.by_model["claude-" + m] = (b.by_model["claude-" + m] || 0) + v;
-        state.cost.total_usd += v;
+        const [ph, v, m] = step.cost, c = state.cost, name = "claude-" + m;
+        const tokens = Math.round(v / { opus: 5, sonnet: 2, haiku: 1 }[m] * 4600000);  // ~cache-read domina
+        const p = c.by_phase[ph] || (c.by_phase[ph] = { usd: 0, tokens: 0, models: {} });
+        p.usd += v; p.tokens += tokens; p.models[name] = (p.models[name] || 0) + v;
+        const mm = c.by_model[name] || (c.by_model[name] = { usd: 0, tokens: 0 });
+        mm.usd += v; mm.tokens += tokens;
+        c.total_usd += v; c.tokens += tokens;
       } else {
         state.events.push({ ts: t0 + i * 95, ...step });
       }

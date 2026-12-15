@@ -18,7 +18,7 @@ Uso (a partir da raiz do projeto-alvo):
   python3 sddctl.py lock release <feature>
   python3 sddctl.py status [--json]               # features ativas em TODAS as worktrees
   python3 sddctl.py worktree <feature> --branch feat/x [--base main]   # worktree paralela
-  python3 sddctl.py model <fase>                  # modelo efetivo da fase: "<modelo> inline|delegate"
+  python3 sddctl.py model <fase>                  # modelo em que a fase deve rodar: "<modelo> (<origem>)"
   python3 sddctl.py autonomy [quick]              # task | phase | acceptance
   python3 sddctl.py gates <fase>                  # gates do projeto que valem nesta fase
   python3 sddctl.py dashboard [--port 8765] [--demo]   # painel ao vivo no navegador
@@ -384,16 +384,15 @@ def _phase(name):
 
 
 def cmd_model(root, args):
-    """Imprime `<modelo> <inline|delegate> (<origem>)`.
+    """Imprime `<modelo> (<origem>)` — o modelo em que a fase deve rodar.
 
-    inline   = o modelo efetivo é o mesmo do frontmatter (perfil equilibrado): a skill segue normal.
-    delegate = o usuário escolheu outro modelo: a skill roda a fase num subagente com ele.
+    A skill compara com o modelo da própria sessão: se for o mesmo, faz inline; se for outro,
+    roda o trabalho num subagente (ferramenta Agent) com esse modelo. Não dá para confiar no
+    `model:` do frontmatter: o Claude Code só o aplica quando a pessoa digita /skill, não quando
+    o Claude dispara a skill sozinho.
     """
-    phase = _phase(args.phase)
-    model, origin = L.effective_model(L.load_config(root), phase)
-    default = L.MODEL_PROFILES[L.DEFAULT_PROFILE].get(phase, "inherit")
-    mode = "inline" if model == default else "delegate"
-    print(f"{model} {mode} ({origin})")
+    model, origin = L.effective_model(L.load_config(root), _phase(args.phase))
+    print(f"{model} ({origin})")
     return 0
 
 
@@ -473,23 +472,41 @@ def dashboard_state(root, cost=None):
         "locks": [dict(_public(lk), expired=L.is_expired(lk)) for lk in L.all_locks(root)],
         "events": read_events(root),
         "config": {"profile": cfg.get("model_profile"), "models": models,
+                   "billing": cfg.get("billing", "plan"),
                    "autonomy": cfg.get("autonomy"), "quick_autonomy": cfg.get("quick_autonomy")},
         "cost": cost,
     }
 
 
-def _usage(root):
+def summarize_usage(data):
+    """Resume o JSON do usage.py para o painel: totais, por fase (com os modelos que RODARAM) e
+    por modelo, somando todas as branches."""
+    def tok(t):
+        return sum(t.values())
+    by_phase, by_model = {}, {}
+    for br in data.get("branches", {}).values():
+        for ph, v in br.get("by_phase", {}).items():
+            d = by_phase.setdefault(ph, {"usd": 0.0, "tokens": 0, "models": {}})
+            d["usd"] += v["cost_usd"]
+            d["tokens"] += tok(v["tokens"])
+            for m, x in (v.get("models") or {}).items():
+                d["models"][m] = d["models"].get(m, 0.0) + x
+        for m, v in br.get("by_model", {}).items():
+            d = by_model.setdefault(m, {"usd": 0.0, "tokens": 0})
+            d["usd"] += v["cost_usd"]
+            d["tokens"] += tok(v["tokens"])
+    return {"total_usd": data["totals"]["cost_usd"], "tokens": tok(data["totals"]["tokens"]),
+            "fx_to_brl": data.get("pricing", {}).get("fx_to_brl"),
+            "by_phase": by_phase, "by_model": by_model}
+
+
+def _usage(root, transcripts_dir=None):
     import subprocess
+    extra = ["--transcripts-dir", transcripts_dir] if transcripts_dir else []
     try:
         out = subprocess.run([sys.executable, os.path.join(KIT, "report", "usage.py"),
-                              "--project-dir", root], capture_output=True, text=True, timeout=30)
-        data = json.loads(out.stdout)
-        return {"total_usd": data["totals"]["cost_usd"],
-                "fx_to_brl": data["pricing"].get("fx_to_brl"),
-                "by_branch": {b: {"cost_usd": v["cost_usd"], "turns": v["turns"],
-                                  "by_phase": {p: x["cost_usd"] for p, x in v["by_phase"].items()},
-                                  "by_model": {m: x["cost_usd"] for m, x in v["by_model"].items()}}
-                              for b, v in data["branches"].items()}}
+                              "--project-dir", root, *extra], capture_output=True, text=True, timeout=30)
+        return summarize_usage(json.loads(out.stdout))
     except Exception:
         return None
 
@@ -517,7 +534,7 @@ def cmd_dashboard(root, args):
                     self._send(200, fh.read(), "text/html; charset=utf-8")
             elif path == "/api/state":
                 if not args.no_cost and time.time() - cache["t"] > 30:
-                    cache["cost"], cache["t"] = _usage(root), time.time()
+                    cache["cost"], cache["t"] = _usage(root, args.transcripts_dir), time.time()
                 body = json.dumps(dashboard_state(root, cache["cost"]), ensure_ascii=False)
                 self._send(200, body.encode(), "application/json; charset=utf-8")
             else:
@@ -592,6 +609,7 @@ def main(argv=None):
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--demo", action="store_true", help="abre com dados simulados (para GIF/vídeo)")
     p.add_argument("--no-cost", action="store_true", help="não roda o usage.py")
+    p.add_argument("--transcripts-dir", default=None, help="override do dir de transcripts")
     p.set_defaults(fn=cmd_dashboard)
     p = sub.add_parser("gates")
     p.add_argument("phase")

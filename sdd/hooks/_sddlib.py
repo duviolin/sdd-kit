@@ -43,6 +43,9 @@ DEFAULT_CONFIG = {
     "gates_dir": ".sdd/gates",
     # Registra eventos em .sdd/events.jsonl para o painel ao vivo (sddctl.py dashboard).
     "events": True,
+    # Como você paga o Claude: "plan" (Pro/Max/Team — o que pesa é o consumo do limite) ou
+    # "api" (por token — aí o valor em US$ é custo de verdade). Muda como painel e relatório falam.
+    "billing": "plan",
 }
 
 

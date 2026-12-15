@@ -67,7 +67,5 @@ Utilitário: `CTL="python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py"` (rodar 
 
 ## Modelo da fase
 
-Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model state`. Se a saída disser `delegate`, o usuário escolheu outro modelo
-para esta fase (perfil ou override em `.sdd/config.json`): fazer o trabalho da fase num subagente
-(ferramenta Agent) com o modelo indicado, passando este arquivo e os caminhos dos artefatos, e
-revisar o resultado antes de mostrar ao humano. Se disser `inline`, seguir normalmente.
+Fazer **inline**, no modelo da sessão: esta skill só roda comandos curtos do `sddctl.py`, e abrir
+um subagente custaria mais do que economiza.

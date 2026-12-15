@@ -133,10 +133,12 @@ da máquina; `"events": false` no `.sdd/config.json` desliga. Sem servidor, abri
 
 Cada skill declara no frontmatter (`model:`) o modelo do Claude indicado pra fase — **Opus** pensa
 (constitution, discovery, requirements, design, acceptance), **Sonnet** executa (backlog, analyze,
-delivery) e **Haiku** anota (state). O Claude Code troca sozinho ao disparar a skill e reverte no
-próximo prompt. Não há cadeia de fallback: se você não tiver o modelo, ele **mantém o da sessão**
-(não quebra) — por isso rode a sessão no melhor modelo que você tem, que o fallback já fica bom. O
-racional completo, a estratégia de fallback e como desligar/ajustar estão em `sdd/guidelines/model-selection.md`.
+delivery) e **Haiku** anota (state). Quando a fase pede um modelo diferente do da sua sessão, a
+skill roda o trabalho num **subagente** com esse modelo (o `model:` do frontmatter só vale quando
+você digita o comando, não quando a skill dispara sozinha). Dica: abrir a sessão com
+`claude --model sonnet` deixa a execução direta e só sobe para Opus nas decisões. O painel e o
+`sdd-report` mostram o modelo que **rodou** em cada fase. O racional completo e o fallback estão
+em `sdd/guidelines/model-selection.md`.
 
 Esse é o perfil **equilibrado**, o padrão recomendado. Dá para trocar por **`economico`** (~55% do
 custo: Sonnet nas decisões, Haiku no mecânico) ou **`maximo`** (~145%: Opus em quase tudo), e
@@ -149,7 +151,8 @@ ainda ajustar fases soltas por cima do perfil. O `sdd-constitution` pergunta na 
 
 ## Métricas & relatório (`sdd-report`)
 
-Depois de usar o SDD, `sdd-report` gera um `report.md` pra **justificar/analisar o uso** — juntando
+Depois de usar o SDD, `sdd-report` gera um `report.md` pra **justificar/analisar o uso** (no plano
+Pro/Max o foco é consumo de tokens; `"billing": "api"` mostra como custo) — juntando
 duas fontes **locais** (nada sai da máquina):
 
 - **Esforço** (dos transcripts do Claude Code): tokens, tempo, turnos, **mix de modelos** e **custo

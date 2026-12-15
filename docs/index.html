@@ -634,12 +634,13 @@
 
       <section id="modelos">
         <h3 class="sec">Modelo por fase</h3>
-        <p class="sec-note">troca automática · Opus pensa · Sonnet executa · Haiku anota</p>
+        <p class="sec-note">escolha automática · Opus pensa · Sonnet executa · Haiku anota · perfis ajustáveis</p>
         <p>Cada fase do SDD tem uma demanda diferente: umas exigem <b>julgamento</b> (decidir escopo,
           arquitetura, aprovar a entrega), outras são <b>mecânicas</b> (quebrar tarefas, anotar estado).
-          Por isso cada skill declara no topo — no campo <code class="inline">model:</code> — qual modelo
-          do Claude roda naquela fase. O Claude Code <b>troca sozinho</b> ao disparar a skill e volta ao
-          modelo da sessão no prompt seguinte. Você não precisa mexer no <code class="inline">/model</code>.</p>
+          Por isso cada fase tem o seu modelo. Quando a fase pede um modelo diferente do da sua sessão,
+          a skill entrega o trabalho a um <b>subagente</b> nesse modelo e revisa o resultado. Você não
+          precisa mexer no <code class="inline">/model</code>. Dica: abra a sessão em Sonnet
+          (<code class="inline">claude --model sonnet</code>) e o kit só sobe para Opus nas decisões.</p>
         <div class="pills">
           <div class="pill"><code>Opus · pensa</code><span>constitution · discovery · requirements · design · acceptance — decisões de alto impacto e difíceis de reverter</span></div>
           <div class="pill"><code>Sonnet · executa</code><span>backlog · analyze · delivery — trabalho estruturado, com bom custo-benefício</span></div>
@@ -656,24 +657,25 @@
           </div>
           <div class="card">
             <div class="head"><code class="name">zero fricção</code></div>
-            <p>A troca é <b>automática</b> ao disparar cada skill. Ninguém precisa lembrar de ajustar o
-              <code class="inline">/model</code> a cada etapa — o kit pilota o modelo por você.</p>
+            <p>A escolha é <b>automática</b> em cada fase. Ninguém precisa lembrar de ajustar o
+              <code class="inline">/model</code> a cada etapa. O painel ao vivo mostra o modelo que
+              <b>rodou</b> de verdade e avisa se não bater com o planejado.</p>
           </div>
           <div class="card">
             <div class="head"><code class="name">seguro por padrão</code></div>
-            <p>Não há modelo disponível? Sem cadeia de fallback: a sessão <b>mantém o modelo atual</b> em
-              vez de falhar. Por isso a dica é simples — <b>rode a sessão no melhor modelo que você tem</b>,
-              e o fallback já fica bom. O override dura só o turno e reverte — não sequestra sua sessão.</p>
+            <p>Não há o modelo disponível? A fase roda no <b>modelo da sessão</b> em vez de falhar, e o
+              kit avisa. Nada quebra.</p>
           </div>
           <div class="card">
             <div class="head"><code class="name">ajustável</code></div>
-            <p>É um ponto de partida, não uma regra travada. Use o <code class="inline">/model</code> pra
-              sobrepor quando quiser (repo grande → Opus no discovery; task difícil → Opus no delivery).</p>
+            <p>É um ponto de partida. Três perfis prontos — <b>econômico</b> (~55% do consumo),
+              <b>equilibrado</b> (padrão) e <b>máximo</b> (~145%) — e ajuste por fase por cima: "põe opus
+              no delivery".</p>
           </div>
         </div>
-        <div class="callout">Para <b>desligar</b> a troca de uma fase: troque o
-          <code class="inline">model:</code> daquela skill para <code class="inline">inherit</code>
-          (mantém o modelo da sessão) ou remova a linha. O racional completo vive em
+        <div class="callout">O ajuste fica no <code class="inline">.sdd/config.json</code> do seu projeto
+          (<code class="inline">model_profile</code> e <code class="inline">models</code>) e pode ser feito
+          pedindo em português. O racional completo vive em
           <code class="inline">sdd/guidelines/model-selection.md</code>.</div>
       </section>
 

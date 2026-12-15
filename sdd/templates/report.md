@@ -5,6 +5,7 @@
 - **Período:** <primeiro turno> → <último turno>
 - **Gerado em:** <YYYY-MM-DD HH:MM>
 - **Fonte:** transcripts locais (`~/.claude/projects`) + artefatos SDD do repo
+- **Cobrança:** <plano (Pro/Max/Team): valores em US$ são equivalente a preço de API, o que pesa é o consumo | API: custo estimado>
 - **Custo:** ESTIMATIVA — preços em `sdd/report/pricing.json` (as_of <data>)
 
 > Relatório de uso do SDD: esforço (tokens, tempo, custo) + qualidade/governança.
@@ -29,12 +30,12 @@ empurrando o erro pra esquerda; execução saiu barata em Sonnet/Haiku".>
 
 ### Por fase
 
-| Fase | Modelo(s) | Turnos | Tokens | Custo est. |
-|------|-----------|--------|--------|-----------|
-| requirements | opus | <n> | <n> | US$ <x> |
-| design | opus | | | |
-| delivery | sonnet | | | |
-| ... | | | | |
+| Fase | Modelo planejado | Modelo(s) que rodaram | Turnos | Tokens | Custo est. |
+|------|------------------|-----------------------|--------|--------|-----------|
+| requirements | opus | <opus-5-5> | <n> | <n> | US$ <x> |
+| design | opus | | | | |
+| delivery | sonnet | | | | |
+| ... | | | | | |
 
 ### Por modelo
 

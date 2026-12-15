@@ -116,26 +116,26 @@ def cfg(repo, **kw):
     (repo / ".sdd" / "config.json").write_text(json.dumps(kw))
 
 
-def test_sem_config_usa_o_equilibrado_inline(git_repo):
-    assert ctl(git_repo, "model", "sdd-design").stdout.strip() == "opus inline (perfil equilibrado)"
-    assert ctl(git_repo, "model", "delivery").stdout.startswith("sonnet inline")
+def test_sem_config_usa_o_equilibrado(git_repo):
+    assert ctl(git_repo, "model", "sdd-design").stdout.strip() == "opus (perfil equilibrado)"
+    assert ctl(git_repo, "model", "delivery").stdout.startswith("sonnet (perfil equilibrado)")
 
 
-def test_perfil_economico_delega(git_repo):
+def test_perfil_economico(git_repo):
     cfg(git_repo, model_profile="economico")
-    assert ctl(git_repo, "model", "design").stdout.strip() == "sonnet delegate (perfil economico)"
-    assert ctl(git_repo, "model", "delivery").stdout.startswith("sonnet inline")
+    assert ctl(git_repo, "model", "design").stdout.strip() == "sonnet (perfil economico)"
+    assert ctl(git_repo, "model", "backlog").stdout.strip() == "haiku (perfil economico)"
 
 
 def test_override_por_fase_vence_o_perfil(git_repo):
     cfg(git_repo, model_profile="economico", models={"design": "opus"})
-    assert ctl(git_repo, "model", "design").stdout.strip() == "opus inline (override)"
-    assert ctl(git_repo, "model", "requirements").stdout.startswith("sonnet delegate")
+    assert ctl(git_repo, "model", "design").stdout.strip() == "opus (override)"
+    assert ctl(git_repo, "model", "requirements").stdout.startswith("sonnet (perfil economico)")
 
 
 def test_perfil_desconhecido_cai_no_equilibrado(git_repo):
     cfg(git_repo, model_profile="turbo")
-    assert ctl(git_repo, "model", "design").stdout.strip() == "opus inline (perfil equilibrado)"
+    assert ctl(git_repo, "model", "design").stdout.strip() == "opus (perfil equilibrado)"
 
 
 def test_perfis_cobrem_todas_as_skills():

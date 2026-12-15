@@ -83,3 +83,21 @@ def test_copia_publica_do_painel_esta_em_dia():
     a = (ROOT / "sdd" / "dashboard" / "index.html").read_text()
     b = (ROOT / "docs" / "painel.html").read_text()
     assert a == b, "rode: cp sdd/dashboard/index.html docs/painel.html"
+
+
+def test_resumo_de_uso_mostra_modelos_que_rodaram_por_fase():
+    sys.path.insert(0, str(SCRIPTS))
+    import importlib
+    ctl = importlib.import_module("sddctl")
+    t = {"input": 10, "output": 5, "thinking": 0, "cache_read": 100, "cache_write_5m": 0, "cache_write_1h": 0}
+    data = {"totals": {"cost_usd": 1.5, "tokens": t}, "pricing": {"fx_to_brl": 5.2},
+            "branches": {
+                "fix/a": {"by_phase": {"quick": {"cost_usd": 1.0, "tokens": t, "models": {"claude-opus-5-5": 1.0}}},
+                          "by_model": {"claude-opus-5-5": {"cost_usd": 1.0, "tokens": t}}},
+                "feat/b": {"by_phase": {"quick": {"cost_usd": 0.5, "tokens": t, "models": {"claude-sonnet-5": 0.5}}},
+                           "by_model": {"claude-sonnet-5": {"cost_usd": 0.5, "tokens": t}}}}}
+    s = ctl.summarize_usage(data)
+    assert s["tokens"] == 115
+    assert s["by_phase"]["quick"]["usd"] == 1.5
+    assert s["by_phase"]["quick"]["models"] == {"claude-opus-5-5": 1.0, "claude-sonnet-5": 0.5}
+    assert s["by_model"]["claude-sonnet-5"]["tokens"] == 115
