@@ -55,9 +55,9 @@ empurrando o erro pra esquerda; execução saiu barata em Sonnet/Haiku".>
 | Indicador | Valor | Fonte |
 |-----------|-------|-------|
 | Tasks `done` com evidência objetiva | <n/N> | tasks.md |
-| Inconsistências pegas pelo `sdd-analyze` (antes de codar) | <n> | state.md / analyze |
+| Inconsistências pegas pelo `sdd-analyze` (antes de codar) | <n> | specs/HISTORY.md / analyze |
 | Re-trabalho (tasks reabertas / `blocked`) | <n> | tasks.md |
-| Checkpoints humanos (pedido + por task) | <n> | requirements.md / state.md |
+| Checkpoints humanos (pedido + por task) | <n> | requirements.md / specs/HISTORY.md |
 | Guidelines aplicadas | <lista> | design.md |
 | Conformidade com a CONSTITUTION | ok / ressalvas | acceptance.md |
 | Veredito do acceptance | aprovado / ressalvas / reprovado | acceptance.md |
@@ -74,4 +74,4 @@ empurrando o erro pra esquerda; execução saiu barata em Sonnet/Haiku".>
 ## Metodologia
 
 - **Esforço:** `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/report/usage.py --project-dir <raiz> [--branch <b>]`
-- **Qualidade:** leitura de `specs/<NNN>/{requirements,tasks,acceptance}.md` e `state.md`
+- **Qualidade:** leitura de `specs/<NNN>/{requirements,tasks,acceptance}.md` e `specs/HISTORY.md`

@@ -38,6 +38,8 @@
 ## Processo
 
 - <branch (`feat|fix|chore/<slug>`), revisão (`code-review`), o que bloqueia merge>
+- <ex.: "Merge só com a palavra explícita do humano" — reforce com `merge_guard: true` em `.sdd/config.json`>
+- <ex.: "Nenhum código sem spec ativa" — reforce com `require_sdd: true` em `.sdd/config.json`>
 
 ## Restrições
 

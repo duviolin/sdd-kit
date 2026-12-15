@@ -34,7 +34,10 @@ Valida a entrega de `specs/<NNN>-<slug>/` contra o **diff da branch** e emite `a
 - Se reprovado, listar exatamente o que falta para reabrir — vira novas tasks.
 - O `acceptance.md` é o registro auditável final da entrega; deve se sustentar sozinho,
   sem depender do histórico da conversa.
+- **Merge é decisão humana.** O aceite termina no veredito; não fazer merge por conta própria.
+  Se o projeto ligou `merge_guard` em `.sdd/config.json`, o hook só libera o merge depois que o
+  humano escrever a palavra (ex.: "mergeia") — pedir explicitamente e esperar.
 
 ## Estado (lock)
 
-- Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **outra** feature estiver `in_progress`, parar e avisar. Ao iniciar/fechar esta etapa, atualizar o bloco LOCK e o histórico.
+- Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **outra** feature estiver `in_progress`, parar e avisar. Ao iniciar/fechar esta etapa, atualizar o bloco LOCK do `state.md` e registrar o evento em `specs/HISTORY.md` com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py log <feature> <etapa> <evento>` (nunca no `state.md`).

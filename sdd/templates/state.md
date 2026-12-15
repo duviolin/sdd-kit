@@ -2,9 +2,10 @@
 
 - **Atualizado:** <YYYY-MM-DD HH:MM>
 
-> Fonte única de "o que está em execução". Toda skill lê este arquivo **antes de agir** e o
-> atualiza ao entrar/sair de uma etapa. A trava é reforçada pelo hook `sdd-lock` (PreToolUse) +
-> arquivo `.sdd/lock`. É isto que evita duas janelas se sobrescreverem e diz onde retomar.
+> Fonte única de "o que está em execução **agora**". Toda skill lê este arquivo **antes de agir**,
+> então ele fica curto: só a trava, o que está em execução e a fila. O passado vai para
+> [`specs/HISTORY.md`](specs/HISTORY.md) (append-only, via `sddctl.py log`) — ninguém precisa
+> lê-lo para trabalhar. A trava é reforçada pelo hook `sdd-lock` + arquivo `.sdd/lock`.
 
 ## Em execução (LOCK)
 
@@ -15,10 +16,12 @@
 - **Dono:**       <você / marca da sessão>
 - **Task atual:** <Tn de N | —>
 - **Início:**     <YYYY-MM-DD HH:MM | —>
-- **Atualizado:** <YYYY-MM-DD HH:MM | —>
+- **Próxima ação:** <o que fazer ao retomar, numa frase | —>
+
+## Fila
+
+- <NNN-slug ou pedido ainda sem spec — uma linha cada, na ordem>
 
 ## Histórico
 
-| Quando             | Feature   | Etapa            | Evento                                        |
-|--------------------|-----------|------------------|-----------------------------------------------|
-| <YYYY-MM-DD HH:MM> | <NNN-slug> | <etapa>         | iniciado / aprovado / pausado / bloqueado / concluído / liberado |
+Movido para [`specs/HISTORY.md`](specs/HISTORY.md) (append-only, via `sddctl.py log`).

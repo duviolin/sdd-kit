@@ -76,8 +76,20 @@ Você aprova em **dois momentos**: no pedido (`sdd-requirements` sempre para e e
 e **a cada task** — `sdd-delivery` fecha uma task com a prova, para, e só segue pra próxima com o seu
 ok. Assim o desvio aparece cedo, não no fim.
 
-`sdd-state` é transversal: mantém `state.md` (o que está rodando, onde paramos) e `.sdd/lock`
-(uma feature ativa por vez). O hook `sdd-lock` reforça a trava bloqueando escrita fora da branch dona.
+`sdd-state` é transversal: mantém `state.md` (curto: o que está rodando, onde paramos, a fila),
+`.sdd/lock` (uma feature ativa por vez) e `specs/HISTORY.md` (o passado, append-only). O hook
+`sdd-lock` reforça a trava bloqueando escrita fora da branch dona, inclusive por Bash.
+
+## Garantias opcionais do projeto
+
+Ligadas em `.sdd/config.json` (crie com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py init`):
+
+- **`require_sdd`** — "use o kit": nada de editar código sem uma feature SDD ativa na branch.
+- **`merge_guard`** — merge só depois que o **humano** escrever "mergeia" (ou outra palavra
+  configurada). Um hook lê o que a pessoa digitou; o modelo não consegue se autorizar.
+- **`numbering`** — specs numeradas sem colisão entre branches paralelas (`seq`) ou por data (`date`).
+
+Detalhes e todas as chaves em [`sdd/README.md`](sdd/README.md#configuração-do-projeto-sddconfigjson).
 
 ## Modelo por fase (troca automática)
 

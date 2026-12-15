@@ -11,7 +11,10 @@ tarefas em Python puro e a trilha inteira de uma feature, do pedido ao veredito.
 4. [`design.md`](specs/001-criar-e-listar-tarefas/design.md) — como fazer, arquivo a arquivo.
 5. [`tasks.md`](specs/001-criar-e-listar-tarefas/tasks.md) — cada task com o vermelho e o verde colados.
 6. [`acceptance.md`](specs/001-criar-e-listar-tarefas/acceptance.md) — o veredito contra o diff.
-7. [`state.md`](state.md) — onde o trabalho está agora.
+7. [`state.md`](state.md) — onde o trabalho está agora (curto); o passado fica em
+   [`specs/HISTORY.md`](specs/HISTORY.md).
+8. [`.sdd/config.json`](.sdd/config.json) — este projeto liga "use o kit" (`require_sdd`) e
+   "merge só com palavra do humano" (`merge_guard`).
 
 ## Rodar
 

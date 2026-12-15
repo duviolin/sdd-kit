@@ -33,7 +33,8 @@ Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **nã
      com a parte de qualidade (não inventar números).
 2. **Qualidade & governança (dos artefatos).** Ler, quando existirem:
    - `tasks.md` → nº de tasks, quantas `done` **com evidência objetiva**, re-trabalho (reabertas/`blocked`).
-   - `state.md` → histórico: checkpoints humanos, gates do `sdd-analyze`, o que foi retomado.
+   - `specs/HISTORY.md` → histórico: checkpoints humanos, gates do `sdd-analyze`, o que foi retomado
+     (projetos antigos podem ainda ter a tabela de histórico dentro do `state.md`).
    - `requirements.md` → checkpoint de aprovação do pedido.
    - `design.md` → guidelines aplicadas.
    - `acceptance.md` → veredito final e conformidade com a `constitution.md`.

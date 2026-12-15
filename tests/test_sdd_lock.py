@@ -86,3 +86,40 @@ def test_fora_de_repo_git_com_lock_bloqueia(tmp_path):
                "tool_input": {"file_path": str(tmp_path / "a.py")}}
     code, err = run_hook("sdd-lock.py", payload)
     assert code == 2 and "sem git" in err
+
+
+# ---- v1.4: Bash que grava também passa pela trava -----------------------------------------
+
+def bash(repo, cmd):
+    return {"tool_name": "Bash", "cwd": str(repo), "tool_input": {"command": cmd}}
+
+
+def test_bash_que_grava_e_bloqueado_fora_da_branch_dona(git_repo):
+    write_lock(git_repo, "feat/outra")
+    for cmd in ("git commit -m x", "sed -i 's/a/b/' src/a.py", "echo x > src/a.py",
+                "cat a | tee out.log", "rm -rf build", "git push origin HEAD",
+                "ls && mv a.py b.py"):
+        code, err = run_hook("sdd-lock.py", bash(git_repo, cmd))
+        assert code == 2, cmd
+        assert "Bash" in err
+
+
+def test_bash_de_leitura_e_de_troca_de_branch_passa(git_repo):
+    write_lock(git_repo, "feat/outra")
+    for cmd in ("git status", "ls -la > /dev/null 2>&1", "grep -n 'a>b' f",
+                "git checkout feat/outra", "git switch feat/outra", "python3 -m pytest -q",
+                "echo ok >> .sdd/notas", "sed -i 's/x/y/' state.md"):
+        assert run_hook("sdd-lock.py", bash(git_repo, cmd))[0] == 0, cmd
+
+
+def test_bash_na_branch_dona_passa(git_repo):
+    write_lock(git_repo, "main")
+    assert run_hook("sdd-lock.py", bash(git_repo, "git commit -m x"))[0] == 0
+
+
+def test_lock_e_achado_a_partir_de_subpasta(git_repo):
+    write_lock(git_repo, "feat/outra")
+    (git_repo / "src").mkdir()
+    payload = {"tool_name": "Edit", "cwd": str(git_repo / "src"),
+               "tool_input": {"file_path": str(git_repo / "src" / "a.py")}}
+    assert run_hook("sdd-lock.py", payload)[0] == 2
