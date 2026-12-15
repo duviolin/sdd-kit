@@ -5,7 +5,8 @@ Registrado em vários eventos do Claude Code (ver hooks/hooks.json):
 - PreToolUse  Skill        → fase iniciada (skill sdd-*), com o modelo efetivo da fase
 - PreToolUse  Agent|Task   → subagente criado (descrição, tipo, modelo)
 - PostToolUse Agent|Task   → subagente terminou
-- UserPromptSubmit         → mensagem do humano (só o começo, para mostrar aprovações)
+- UserPromptSubmit         → mensagem do humano (só o começo, para mostrar aprovações); se for o
+                             relatório de um subagente em segundo plano, marca o fim dele
 - Stop                     → o Claude terminou o turno e está esperando o humano
 
 Só grava em projeto que usa o kit (tem `.sdd/`, `state.md` ou `specs/`) e se `events` não for
@@ -46,11 +47,18 @@ def main():
               "agent": tin.get("subagent_type") or "general-purpose",
               "model": tin.get("model") or "herdado"}
     elif hook == "PostToolUse" and tool in AGENT_TOOLS:
-        ev = {"type": "agent_end", "id": data.get("tool_use_id", ""),
-              "desc": str(tin.get("description", ""))[:80]}
+        if L.is_background_launch(data.get("tool_response")):
+            ev = {"type": "agent_bg", "id": data.get("tool_use_id", "")}  # segue rodando
+        else:
+            ev = {"type": "agent_end", "id": data.get("tool_use_id", ""),
+                  "desc": str(tin.get("description", ""))[:80]}
     elif hook == "UserPromptSubmit":
-        text = " ".join(str(data.get("prompt", "")).split())
-        ev = {"type": "human", "text": text[:120]}
+        raw = str(data.get("prompt", ""))
+        if L.is_machine_prompt(raw):
+            # relatório de subagente em segundo plano chegando: fecha o subagente mais antigo aberto
+            ev = {"type": "agent_end", "id": "", "desc": "", "handback": True}
+        else:
+            ev = {"type": "human", "text": " ".join(raw.split())[:120]}
     elif hook == "Stop":
         ev = {"type": "waiting"}
 

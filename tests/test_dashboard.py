@@ -101,3 +101,18 @@ def test_resumo_de_uso_mostra_modelos_que_rodaram_por_fase():
     assert s["by_phase"]["quick"]["usd"] == 1.5
     assert s["by_phase"]["quick"]["models"] == {"claude-opus-5-5": 1.0, "claude-sonnet-5": 0.5}
     assert s["by_model"]["claude-sonnet-5"]["tokens"] == 115
+
+
+def test_subagente_em_segundo_plano_so_termina_no_relatorio(git_repo):
+    (git_repo / ".sdd").mkdir()
+    base = {"cwd": str(git_repo), "tool_name": "Agent", "tool_use_id": "t9",
+            "tool_input": {"description": "quick", "model": "sonnet"}}
+    run_hook("sdd-events.py", {**base, "hook_event_name": "PreToolUse"})
+    run_hook("sdd-events.py", {**base, "hook_event_name": "PostToolUse",
+                                "tool_response": {"status": "async_launched", "agentId": "a7af"}})
+    run_hook("sdd-events.py", {"hook_event_name": "UserPromptSubmit", "cwd": str(git_repo),
+                                "prompt": '<agent-message from="a7af"> [Subagent hand-back] ok'})
+    ev = events(git_repo)
+    assert [e["type"] for e in ev] == ["agent_start", "agent_bg", "agent_end"]
+    assert ev[2]["handback"] is True
+    assert not any(e["type"] == "human" for e in ev)

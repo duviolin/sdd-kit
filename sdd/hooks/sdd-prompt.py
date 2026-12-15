@@ -27,6 +27,8 @@ def main():
     cfg = L.load_config(root)
     if not cfg.get("merge_guard"):
         sys.exit(0)
+    if L.is_machine_prompt(data.get("prompt") or ""):
+        sys.exit(0)  # relatório de subagente / notificação: não é palavra do humano
     prompt = (data.get("prompt") or "").lower()
     for word in cfg.get("merge_words") or []:
         if re.search(r"(?<!\w)" + re.escape(word.lower()) + r"(?!\w)", prompt):

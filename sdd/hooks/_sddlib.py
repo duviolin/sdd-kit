@@ -355,6 +355,27 @@ EVENTS_REL = os.path.join(".sdd", "events.jsonl")
 EVENTS_MAX_BYTES = 2_000_000  # acima disso o arquivo é girado (events.jsonl.1)
 
 
+_MACHINE_PROMPT = re.compile(r"^\s*<[a-zA-Z][\w-]*[\s>]")
+
+
+def is_machine_prompt(text):
+    """True se o "prompt" não foi digitado por uma pessoa: relatório de subagente em segundo
+    plano (<agent-message …>), notificação de tarefa, lembrete do sistema etc. Esses textos
+    chegam pelo mesmo UserPromptSubmit, mas nunca podem contar como palavra do humano."""
+    text = text or ""
+    return bool(_MACHINE_PROMPT.match(text)) or "[Subagent hand-back]" in text
+
+
+def is_background_launch(tool_response):
+    """True se o Agent foi lançado em segundo plano (o PostToolUse volta na hora, antes do fim)."""
+    try:
+        blob = json.dumps(tool_response, ensure_ascii=False).lower()
+    except Exception:
+        blob = str(tool_response).lower()
+    return any(k in blob for k in ("background", "async_launched", "running in the background",
+                                   "\"async\"", "is_async"))
+
+
 def uses_sdd(root):
     """Só registra eventos em projeto que usa o kit (evita sujar outros repositórios)."""
     return any(os.path.exists(os.path.join(root, p)) for p in (".sdd", "state.md", "specs"))

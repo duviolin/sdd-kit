@@ -199,12 +199,13 @@ function featureView(lock, events, models) {
   </div>`;
 }
 
-const ICON = { phase:"▶", agent_start:"⑂", agent_end:"✓", human:"🙋", waiting:"✋", log:"•", lock:"🔒" };
+const ICON = { phase:"▶", agent_start:"⑂", agent_end:"✓", agent_bg:"⋯", human:"🙋", waiting:"✋", log:"•", lock:"🔒" };
 function feedText(e) {
   switch (e.type) {
     case "phase": return `fase <b>${esc(e.phase)}</b> ${badge(e.model)}`;
     case "agent_start": return `subagente: ${esc(e.desc)} ${badge(e.model)}`;
-    case "agent_end": return `<span class="who">terminou:</span> ${esc(e.desc)}`;
+    case "agent_end": return `<span class="who">terminou:</span> ${esc(e.desc || "subagente em segundo plano")}`;
+    case "agent_bg": return `<span class="who">subagente segue em segundo plano</span>`;
     case "human": return `<span class="who">você:</span> “${esc(e.text)}”`;
     case "waiting": return `<span class="who">esperando você</span>`;
     case "log": return `${e.feature ? `<code>${esc(e.feature)}</code> ` : ""}${esc(e.text)}`;
@@ -235,7 +236,12 @@ function render(state, mode) {
   for (const e of events) {
     const key = e.id || e.desc;
     if (e.type === "agent_start") agents.set(key, { ...e, done: false });
-    if (e.type === "agent_end" && agents.has(key)) agents.get(key).done = true;
+    if (e.type === "agent_bg" && agents.has(key)) agents.get(key).bg = true;
+    if (e.type === "agent_end" && e.handback) {
+      const all = [...agents.values()];
+      const open = all.find((a) => !a.done && a.bg) || all.find((a) => !a.done);
+      if (open) open.done = true;
+    } else if (e.type === "agent_end" && agents.has(key)) agents.get(key).done = true;
   }
   const list = [...agents.values()].slice(-8).reverse();
   $("agents").innerHTML = list.length ? list.map((a) => `<div class="agent ${a.done ? "end" : ""}">
