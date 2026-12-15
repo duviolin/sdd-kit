@@ -136,3 +136,29 @@ def test_skill_carregada_recebe_lembrete_de_modelo_e_autonomia(git_repo):
     assert "sonnet" in ctx and "posso seguir" in ctx
     assert post("sdd-state") == ""
     assert events(git_repo) == []  # lembrete não vira evento
+
+
+def test_segue_com_feature_ativa_recebe_lembrete_de_autonomia(git_repo, git):
+    # no teste real, "segue" no delivery não recarrega a skill e o modelo ignorava autonomy=phase
+    git(git_repo, "checkout", "-q", "-b", "feat/a")
+    (git_repo / ".sdd").mkdir()
+    (git_repo / ".sdd" / "config.json").write_text(json.dumps({"autonomy": "phase",
+                                                               "model_profile": "economico"}))
+    ctl = [sys.executable, str(SCRIPTS / "sddctl.py"), "--project-dir", str(git_repo)]
+    subprocess.run(ctl + ["lock", "acquire", "001-a", "--phase", "sdd-delivery"], check=True, capture_output=True)
+    p = subprocess.run([sys.executable, str(ROOT / "sdd" / "hooks" / "sdd-prompt.py")],
+                       input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(git_repo),
+                                         "prompt": "segue"}), capture_output=True, text=True)
+    assert p.returncode == 0
+    assert "sdd-delivery" in p.stdout and "TODAS as tasks" in p.stdout and "sonnet" in p.stdout
+    # relatório de subagente não recebe lembrete
+    p = subprocess.run([sys.executable, str(ROOT / "sdd" / "hooks" / "sdd-prompt.py")],
+                       input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(git_repo),
+                                         "prompt": "<agent-message from=x> ok"}), capture_output=True, text=True)
+    assert p.stdout == ""
+    # sem feature ativa: silêncio
+    subprocess.run(ctl + ["lock", "release", "001-a"], check=True, capture_output=True)
+    p = subprocess.run([sys.executable, str(ROOT / "sdd" / "hooks" / "sdd-prompt.py")],
+                       input=json.dumps({"hook_event_name": "UserPromptSubmit", "cwd": str(git_repo),
+                                         "prompt": "segue"}), capture_output=True, text=True)
+    assert p.stdout == ""

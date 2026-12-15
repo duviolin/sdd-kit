@@ -25,31 +25,15 @@ AGENT_TOOLS = {"Agent", "Task"}
 
 
 def remind(root, skill):
-    """Logo depois que a skill carrega, lembra o modelo OBRIGATÓRIO da fase e a autonomia.
+    """Logo depois que a skill carrega, devolve ao modelo o lembrete da fase (additionalContext).
 
     No teste real, com o texto só dentro da skill, o modelo fez backlog/analyze inline em Sonnet
-    em vez de delegar ao Haiku do perfil econômico. O lembrete entra como contexto do hook.
+    em vez de delegar ao Haiku do perfil econômico.
     """
-    if skill == "sdd-state":
-        return
-    cfg = L.load_config(root)
-    model, origin = L.effective_model(cfg, skill)
-    lines = [f"[sdd-kit] {skill}: esta fase roda em **{model}** ({origin})."]
-    lines.append(f"Se você não é {model}, é OBRIGATÓRIO fazer o trabalho da fase num subagente "
-                 f"(ferramenta Agent, model: \"{model}\") — não faça inline. Só faça inline se "
-                 f"você já for {model}.")
-    if skill == "sdd-delivery":
-        auto = cfg.get("autonomy", "task")
-        if auto in ("phase", "acceptance"):
-            lines.append(f"Autonomia \"{auto}\": feche TODAS as tasks em sequência, cada uma com "
-                         f"evidência, sem perguntar \"posso seguir?\" entre elas"
-                         + (" e emende o sdd-acceptance." if auto == "acceptance" else
-                            "; pare só no fim do delivery."))
-    if skill == "sdd-quick":
-        lines.append(f"Autonomia do modo leve: \"{cfg.get('quick_autonomy', 'acceptance')}\".")
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
-                                             "additionalContext": " ".join(lines)}},
-                     ensure_ascii=False))
+    text = L.phase_reminder(L.load_config(root), skill)
+    if text:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                 "additionalContext": text}}, ensure_ascii=False))
 
 
 def main():

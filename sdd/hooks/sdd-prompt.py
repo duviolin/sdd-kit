@@ -6,6 +6,9 @@ Com `merge_guard: true` em `.sdd/config.json`, quando o HUMANO escreve uma das `
 merge por `merge_approval_minutes` a partir daí. Como o hook roda sobre o texto que a pessoa
 digitou, o modelo não consegue produzir essa autorização sozinho.
 
+Também, enquanto há uma feature ativa na branch, devolve ao modelo (stdout vira contexto) um
+lembrete da fase em andamento: modelo obrigatório e autonomia.
+
 Nunca bloqueia o prompt: sai sempre com 0.
 """
 import json
@@ -24,11 +27,18 @@ def main():
     except Exception:
         sys.exit(0)
     root = L.project_root(data.get("cwd"))
-    cfg = L.load_config(root)
-    if not cfg.get("merge_guard"):
-        sys.exit(0)
     if L.is_machine_prompt(data.get("prompt") or ""):
         sys.exit(0)  # relatório de subagente / notificação: não é palavra do humano
+    cfg = L.load_config(root)
+    # Feature ativa nesta branch: lembra a fase, o modelo obrigatório e a autonomia. Num "segue"
+    # a skill não é recarregada, então sem isso o modelo esquece (visto no teste real).
+    lock = L.active_lock_for_branch(root, L.current_branch(root))
+    if lock and lock.get("phase"):
+        text = L.phase_reminder(cfg, lock["phase"], continuing=True)
+        if text:
+            print(text)
+    if not cfg.get("merge_guard"):
+        sys.exit(0)
     prompt = (data.get("prompt") or "").lower()
     for word in cfg.get("merge_words") or []:
         if re.search(r"(?<!\w)" + re.escape(word.lower()) + r"(?!\w)", prompt):

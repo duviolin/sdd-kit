@@ -44,7 +44,8 @@ sessão mantém o modelo dela, por isso a delegação.)
 
 - Toda task rastreia de volta a um requisito/critério — nada órfão.
 - Ordem respeita dependências.
-- Próximo passo natural: `sdd-analyze` (gate de consistência antes de implementar).
+- Próximo passo: **chamar a skill `sdd-analyze`** (ferramenta Skill) — é ela que roda o gate de
+  consistência no modelo certo. Não fazer a análise de cabeça dentro do backlog.
 
 ## Estado (lock)
 

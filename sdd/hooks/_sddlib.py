@@ -384,6 +384,35 @@ def is_background_launch(tool_response):
                                    "\"async\"", "is_async"))
 
 
+def phase_reminder(cfg, skill, continuing=False):
+    """Texto curto com o modelo obrigatório da fase e a autonomia. Vai para o modelo via hook:
+    quando a skill carrega (PostToolUse Skill) e a cada mensagem do humano enquanto há uma
+    feature ativa (UserPromptSubmit), porque num "segue" a skill não é recarregada."""
+    skill = skill if skill.startswith("sdd-") else "sdd-" + skill
+    if skill == "sdd-state":
+        return ""
+    model, origin = effective_model(cfg, skill)
+    lines = [f"[sdd-kit] {'Fase em andamento' if continuing else 'Fase'}: {skill}, roda em "
+             f"**{model}** ({origin}). Se você não é {model}, é OBRIGATÓRIO fazer o trabalho da "
+             f"fase num subagente (ferramenta Agent, model: \"{model}\") — não faça inline."]
+    if skill == "sdd-delivery":
+        auto = cfg.get("autonomy", "task")
+        if auto in ("phase", "acceptance"):
+            lines.append(f"Autonomia \"{auto}\": feche TODAS as tasks restantes nesta resposta, "
+                         f"cada uma com evidência, sem pedir \"segue\" nem perguntar \"posso "
+                         f"seguir?\" entre elas"
+                         + ("; depois rode o sdd-acceptance." if auto == "acceptance" else
+                            "; pare só quando o delivery terminar."))
+        else:
+            lines.append("Autonomia \"task\": uma task por resposta, depois pare e espere o ok.")
+    if skill == "sdd-backlog":
+        lines.append("Ao terminar o tasks.md, chame a skill sdd-analyze (ferramenta Skill) — não "
+                     "faça a análise de cabeça.")
+    if skill == "sdd-quick":
+        lines.append(f"Autonomia do modo leve: \"{cfg.get('quick_autonomy', 'acceptance')}\".")
+    return " ".join(lines)
+
+
 def uses_sdd(root):
     """Só registra eventos em projeto que usa o kit (evita sujar outros repositórios)."""
     return any(os.path.exists(os.path.join(root, p)) for p in (".sdd", "state.md", "specs"))

@@ -33,6 +33,13 @@ iguais (a CI confere), e cada versão publicada ganha uma tag `vX.Y.Z`.
   isso e avisa quando a fase rodou num modelo diferente do planejado.
 
 ### Corrigido
+- **Autonomia `phase` ignorada num "segue".** O lembrete da fase só chegava quando a skill
+  carregava; nas mensagens seguintes o modelo voltava a pedir ok a cada task (teste real: 12
+  "segue" para 12 tasks). Agora o hook de prompt, enquanto há feature ativa na branch, devolve a
+  cada mensagem do humano a fase, o modelo obrigatório e a autonomia. Relatórios de subagente não
+  recebem o lembrete.
+- **`sdd-analyze` não virava fase.** O backlog fazia a análise de cabeça, no modelo dele. Agora o
+  backlog chama a skill `sdd-analyze`, que delega ao modelo da fase (Haiku no perfil econômico).
 - **Modelo por fase não trocava quando a skill disparava sozinha.** O `model:` do frontmatter só
   vale quando a pessoa digita `/sdd-kit:<skill>`; por linguagem natural a sessão mantém o modelo
   dela (documentado pelo Claude Code). Num teste real, um `sdd-quick` rodou inteiro em Opus. Agora
