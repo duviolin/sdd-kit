@@ -34,6 +34,7 @@ PHASE_OF_SKILL = {
     "sdd-acceptance": "acceptance",
     "sdd-state": "state",
     "sdd-report": "report",
+    "sdd-quick": "quick",
 }
 IDLE_GAP_CAP = 300  # s: intervalos maiores entre turnos contam como "ocioso" (não somam no tempo ativo)
 
@@ -150,7 +151,8 @@ def main():
     pricing_path = args.pricing or os.path.join(os.path.dirname(os.path.abspath(__file__)), "pricing.json")
     pricing = load_pricing(pricing_path)
 
-    files = sorted(glob.glob(os.path.join(tdir, "*.jsonl")))
+    # inclui transcripts de subagentes (subpastas), que é onde roda uma fase delegada
+    files = sorted(glob.glob(os.path.join(tdir, "**", "*.jsonl"), recursive=True))
 
     # acumuladores por branch
     def blank_branch():
@@ -162,7 +164,8 @@ def main():
             "cost_usd": 0.0,
             "unpriced": False,
             "by_model": defaultdict(lambda: {"turns": 0, "tokens": new_tokens(), "cost_usd": 0.0}),
-            "by_phase": defaultdict(lambda: {"turns": 0, "tokens": new_tokens(), "cost_usd": 0.0}),
+            "by_phase": defaultdict(lambda: {"turns": 0, "tokens": new_tokens(), "cost_usd": 0.0,
+                                             "models": defaultdict(float)}),
             "web": {"search": 0, "fetch": 0},
             # tempo: por sessão -> (min_ts, max_ts, prev_ts, active_seconds)
             "_time": defaultdict(lambda: {"min": None, "max": None, "prev": None, "active": 0.0}),
@@ -170,21 +173,52 @@ def main():
 
     branches = defaultdict(blank_branch)
     seen_uuid = set()
-    session_phase = {}  # sessionId -> fase corrente
+    session_phase = {}  # sessionId -> fase corrente (ordem de leitura, para entradas sem hora)
+    entries = list(iter_entries(files))
 
-    for e in iter_entries(files):
+    def skill_phase(e):
+        content = (e.get("message") or {}).get("content")
+        if isinstance(content, list):
+            for b in content:
+                if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Skill":
+                    sk = (b.get("input") or {}).get("skill")
+                    sk = sk.split(":")[-1] if isinstance(sk, str) else sk  # "sdd-kit:sdd-design"
+                    if sk in PHASE_OF_SKILL:
+                        return PHASE_OF_SKILL[sk]
+        return None
+
+    # Linha do tempo das fases por sessão. O transcript de um subagente fica num arquivo à parte
+    # e é lido depois do da sessão; sem a hora, o custo dele caía na última fase da sessão.
+    timeline = defaultdict(list)  # sessionId -> [(hora, fase)]
+    for e in entries:
+        ph, ts = skill_phase(e), parse_ts(e.get("timestamp"))
+        if ph and ts:
+            timeline[e.get("sessionId") or "?"].append((ts, ph))
+    for tl in timeline.values():
+        tl.sort(key=lambda x: x[0])
+
+    def phase_at(sid, ts):
+        tl = timeline.get(sid)
+        if not tl or not ts:
+            return session_phase.get(sid, "(fora de skill)")
+        cur = "(fora de skill)"
+        for t, ph in tl:
+            if t <= ts:
+                cur = ph
+            else:
+                break
+        return cur
+
+    for e in entries:
         etype = e.get("type")
         sid = e.get("sessionId") or "?"
         msg = e.get("message") or {}
         content = msg.get("content")
 
-        # 1) detecta ativação de skill sdd-* (define a fase corrente da sessão)
-        if isinstance(content, list):
-            for b in content:
-                if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Skill":
-                    sk = (b.get("input") or {}).get("skill")
-                    if sk in PHASE_OF_SKILL:
-                        session_phase[sid] = PHASE_OF_SKILL[sk]
+        # 1) ativação de skill sdd-* (fase corrente, para entradas sem hora)
+        ph = skill_phase(e)
+        if ph:
+            session_phase[sid] = ph
 
         # 2) só turnos de assistant com usage entram na contagem
         if etype != "assistant" or "usage" not in msg:
@@ -199,7 +233,7 @@ def main():
         if args.branch and branch != args.branch:
             continue
         model = msg.get("model") or "(desconhecido)"
-        phase = session_phase.get(sid, "(fora de skill)")
+        phase = phase_at(sid, parse_ts(e.get("timestamp")))
         tok = tokens_from_usage(msg["usage"])
         c = cost_usd(pricing, model, tok)
         has_tok = any(tok[k] for k in tok)
@@ -224,6 +258,7 @@ def main():
         bp["turns"] += 1
         add_tokens(bp["tokens"], tok)
         bp["cost_usd"] += c
+        bp["models"][model] += c
 
         if isinstance(content, list):
             for b in content:
@@ -278,7 +313,8 @@ def main():
                 for m, v in sorted(br["by_model"].items())
             },
             "by_phase": {
-                p: {"turns": v["turns"], "tokens": v["tokens"], "cost_usd": round(v["cost_usd"], 4)}
+                p: {"turns": v["turns"], "tokens": v["tokens"], "cost_usd": round(v["cost_usd"], 4),
+                    "models": {m: round(x, 4) for m, x in sorted(v["models"].items())}}
                 for p, v in sorted(br["by_phase"].items())
             },
         }

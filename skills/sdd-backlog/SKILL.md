@@ -12,6 +12,16 @@ description: >-
 
 Quebra o `design.md` de `specs/<NNN>-<slug>/` em `tasks.md`.
 
+## Antes de tudo: modelo da fase (obrigatório)
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model backlog`. Se o modelo indicado for
+**o mesmo desta sessão**, seguir normalmente. Se for **outro**, é **obrigatório** fazer o trabalho da fase num
+subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
+dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
+algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
+frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-backlog`; quando a skill dispara sozinha, a
+sessão mantém o modelo dela, por isso a delegação.)
+
 ## Pré-condição
 
 - Existir `design.md` (`Status: ready`) para o mesmo `<NNN>-<slug>`.
@@ -34,8 +44,9 @@ Quebra o `design.md` de `specs/<NNN>-<slug>/` em `tasks.md`.
 
 - Toda task rastreia de volta a um requisito/critério — nada órfão.
 - Ordem respeita dependências.
-- Próximo passo natural: `sdd-analyze` (gate de consistência antes de implementar).
+- Próximo passo: **chamar a skill `sdd-analyze`** (ferramenta Skill) — é ela que roda o gate de
+  consistência no modelo certo. Não fazer a análise de cabeça dentro do backlog.
 
 ## Estado (lock)
 
-- Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **outra** feature estiver `in_progress`, parar e avisar. Ao iniciar/fechar esta etapa, atualizar o bloco LOCK e o histórico.
+- Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **esta worktree** já estiver presa a outra feature, parar e avisar (features em paralelo rodam cada uma na sua worktree). Ao iniciar/fechar esta etapa, atualizar a trava (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py lock update <feature> --phase <etapa> [--task ...]`) e a linha da feature no `state.md`, e registrar o evento em `specs/HISTORY.md` com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py log <feature> <etapa> <evento>` (nunca no `state.md`).

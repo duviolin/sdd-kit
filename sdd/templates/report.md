@@ -5,6 +5,7 @@
 - **Período:** <primeiro turno> → <último turno>
 - **Gerado em:** <YYYY-MM-DD HH:MM>
 - **Fonte:** transcripts locais (`~/.claude/projects`) + artefatos SDD do repo
+- **Cobrança:** <plano (Pro/Max/Team): valores em US$ são equivalente a preço de API, o que pesa é o consumo | API: custo estimado>
 - **Custo:** ESTIMATIVA — preços em `sdd/report/pricing.json` (as_of <data>)
 
 > Relatório de uso do SDD: esforço (tokens, tempo, custo) + qualidade/governança.
@@ -29,12 +30,12 @@ empurrando o erro pra esquerda; execução saiu barata em Sonnet/Haiku".>
 
 ### Por fase
 
-| Fase | Modelo(s) | Turnos | Tokens | Custo est. |
-|------|-----------|--------|--------|-----------|
-| requirements | opus | <n> | <n> | US$ <x> |
-| design | opus | | | |
-| delivery | sonnet | | | |
-| ... | | | | |
+| Fase | Modelo planejado | Modelo(s) que rodaram | Turnos | Tokens | Custo est. |
+|------|------------------|-----------------------|--------|--------|-----------|
+| requirements | opus | <opus-5-5> | <n> | <n> | US$ <x> |
+| design | opus | | | | |
+| delivery | sonnet | | | | |
+| ... | | | | | |
 
 ### Por modelo
 
@@ -55,9 +56,9 @@ empurrando o erro pra esquerda; execução saiu barata em Sonnet/Haiku".>
 | Indicador | Valor | Fonte |
 |-----------|-------|-------|
 | Tasks `done` com evidência objetiva | <n/N> | tasks.md |
-| Inconsistências pegas pelo `sdd-analyze` (antes de codar) | <n> | state.md / analyze |
+| Inconsistências pegas pelo `sdd-analyze` (antes de codar) | <n> | specs/HISTORY.md / analyze |
 | Re-trabalho (tasks reabertas / `blocked`) | <n> | tasks.md |
-| Checkpoints humanos (pedido + por task) | <n> | requirements.md / state.md |
+| Checkpoints humanos (pedido + por task) | <n> | requirements.md / specs/HISTORY.md |
 | Guidelines aplicadas | <lista> | design.md |
 | Conformidade com a CONSTITUTION | ok / ressalvas | acceptance.md |
 | Veredito do acceptance | aprovado / ressalvas / reprovado | acceptance.md |
@@ -74,4 +75,4 @@ empurrando o erro pra esquerda; execução saiu barata em Sonnet/Haiku".>
 ## Metodologia
 
 - **Esforço:** `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/report/usage.py --project-dir <raiz> [--branch <b>]`
-- **Qualidade:** leitura de `specs/<NNN>/{requirements,tasks,acceptance}.md` e `state.md`
+- **Qualidade:** leitura de `specs/<NNN>/{requirements,tasks,acceptance}.md` e `specs/HISTORY.md`

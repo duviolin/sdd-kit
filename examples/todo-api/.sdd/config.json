@@ -1,0 +1,26 @@
+{
+  "require_sdd": true,
+  "require_sdd_allow": [
+    "specs/**",
+    "docs/**",
+    "*.md",
+    ".sdd/**"
+  ],
+  "merge_guard": true,
+  "merge_words": [
+    "mergeia",
+    "pode mergear",
+    "merge aprovado"
+  ],
+  "merge_approval_minutes": 30,
+  "protected_branches": [
+    "main"
+  ],
+  "numbering": "seq",
+  "autonomy": "task",
+  "quick_autonomy": "acceptance",
+  "model_profile": "equilibrado",
+  "models": {},
+  "living_docs": "docs/features",
+  "gates_dir": ".sdd/gates"
+}

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sdd-kit · painel ao vivo</title>
+<style>
+  :root {
+    --paper:#f4f1ea; --surface:#fbfaf6; --surface-2:#efece3; --line:#d9d3c6;
+    --ink:#1b2130; --ink-soft:#4a5162; --muted:#767c88;
+    --accent:#2f6f5e; --accent-soft:#e2ede9; --accent-ink:#1d4c40;
+    --gate:#b26a2b; --gate-soft:#f3e7d8;
+    --opus:#6b4fa0; --sonnet:#2f6f5e; --haiku:#b26a2b;
+    --shadow:0 1px 2px rgba(27,33,48,.06), 0 8px 24px rgba(27,33,48,.06);
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper:#12151d; --surface:#171b25; --surface-2:#1e2330; --line:#2b3140;
+      --ink:#e9e7df; --ink-soft:#b3b8c4; --muted:#828997;
+      --accent:#5bb39a; --accent-soft:#1a2b28; --accent-ink:#8fd3bf;
+      --gate:#d59554; --gate-soft:#2c2318;
+      --opus:#a98ee0; --sonnet:#5bb39a; --haiku:#d59554;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 12px 30px rgba(0,0,0,.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.45 var(--sans); }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:14px; padding:18px 28px;
+           border-bottom:1px solid var(--line); background:var(--surface); }
+  header h1 { font-size:18px; margin:0; letter-spacing:-.01em; }
+  header h1 small { color:var(--muted); font-weight:500; }
+  .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:99px;
+          background:var(--surface-2); color:var(--ink-soft); font-size:13px; border:1px solid var(--line); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--muted); }
+  .live .dot { background:var(--accent); animation:pulse 1.6s infinite; }
+  .demo .dot { background:var(--gate); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity:.3; } }
+  .spacer { flex:1; }
+  main { display:grid; grid-template-columns: minmax(0,2fr) minmax(300px,1fr); gap:20px; padding:22px 28px; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  section.card { background:var(--surface); border:1px solid var(--line); border-radius:14px;
+                 box-shadow:var(--shadow); padding:18px 20px; margin-bottom:20px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 14px; }
+  .waiting { display:none; margin:0 28px; margin-top:18px; padding:12px 16px; border-radius:12px;
+             background:var(--gate-soft); color:var(--gate); border:1px solid var(--gate); font-weight:600; }
+  .waiting.on { display:block; animation:fadein .3s; }
+  @keyframes fadein { from { opacity:0; transform:translateY(-4px); } }
+
+  .feature { border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:14px;
+             background:var(--surface); animation:fadein .3s; }
+  .feature .top { display:flex; flex-wrap:wrap; gap:10px; align-items:baseline; margin-bottom:12px; }
+  .feature .id { font-family:var(--mono); font-weight:700; font-size:15px; }
+  .feature .meta { color:var(--muted); font-size:13px; }
+  .feature .next { margin-top:10px; font-size:13px; color:var(--ink-soft); }
+  .pipeline { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .step { position:relative; padding:7px 10px 6px; border-radius:10px; border:1px solid var(--line);
+          background:var(--surface-2); color:var(--muted); font-size:13px; min-width:78px; transition:all .35s; }
+  .step b { display:block; font-weight:600; color:inherit; }
+  .step .m { font-size:11px; font-family:var(--mono); }
+  .step.done { background:var(--accent-soft); color:var(--accent-ink); border-color:transparent; }
+  .step.done b::before { content:"✓ "; }
+  .step.now { background:var(--accent); color:#fff; border-color:var(--accent);
+              box-shadow:0 0 0 4px var(--accent-soft); transform:translateY(-1px); }
+  .step.now .m { color:#ffffffcc; }
+  .step.gate { min-width:auto; border-style:dashed; border-color:var(--gate); color:var(--gate); background:var(--gate-soft); }
+  .step.gate.done { border-style:solid; }
+  .step.gate.now { background:var(--gate); color:#fff; box-shadow:0 0 0 4px var(--gate-soft); }
+  .arrow { color:var(--line); font-size:14px; }
+  .task { margin-top:10px; display:flex; gap:10px; align-items:center; font-size:13px; }
+  .bar { flex:1; height:8px; border-radius:99px; background:var(--surface-2); overflow:hidden; max-width:320px; }
+  .bar i { display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .5s; }
+
+  .agents { display:flex; flex-direction:column; gap:8px; }
+  .agent { display:flex; align-items:center; gap:10px; padding:9px 12px; border-radius:10px;
+           border:1px solid var(--line); animation:fadein .3s; }
+  .agent.end { opacity:.55; }
+  .agent .desc { flex:1; font-size:14px; }
+  .agent .who { font-size:12px; color:var(--muted); }
+  .spin { width:14px; height:14px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--accent);
+          animation:spin .9s linear infinite; flex:none; }
+  .agent.end .spin { animation:none; border-color:var(--accent); background:var(--accent); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .model { font-family:var(--mono); font-size:11px; padding:2px 7px; border-radius:6px; color:#fff; background:var(--muted); }
+  .model.opus { background:var(--opus); } .model.sonnet { background:var(--sonnet); } .model.haiku { background:var(--haiku); }
+
+  .feed { list-style:none; margin:0; padding:0; max-height:420px; overflow:auto; }
+  .feed li { display:grid; grid-template-columns:52px 22px 1fr; gap:6px; padding:6px 0;
+             border-bottom:1px dashed var(--line); font-size:13px; animation:fadein .3s; }
+  .feed li.empty { display:block; }
+  .feed time { color:var(--muted); font-family:var(--mono); font-size:12px; }
+  .feed .who { color:var(--muted); }
+  .empty { color:var(--muted); font-size:14px; }
+
+  .cost-total { font-size:30px; font-weight:700; letter-spacing:-.02em; }
+  .cost-total small { font-size:14px; color:var(--muted); font-weight:500; }
+  .rows { margin-top:12px; display:flex; flex-direction:column; gap:6px; }
+  .row { display:grid; grid-template-columns:96px 1fr 70px; gap:8px; align-items:center; font-size:13px; }
+  .row .bar { max-width:none; }
+  .row span:last-child { text-align:right; font-family:var(--mono); }
+  .warn { margin-top:12px; padding:10px 12px; border-radius:10px; background:var(--gate-soft);
+          color:var(--gate); border:1px solid var(--gate); font-size:13px; }
+  .note { margin-top:8px; color:var(--muted); font-size:12px; }
+  .share { display:flex; height:10px; border-radius:99px; overflow:hidden; margin-top:10px; background:var(--surface-2); }
+  .share i { display:block; height:100%; }
+  .share i.opus { background:var(--opus); } .share i.sonnet { background:var(--sonnet); } .share i.haiku { background:var(--haiku); }
+  table.models { width:100%; border-collapse:collapse; font-size:13px; }
+  table.models td { padding:4px 0; border-bottom:1px dashed var(--line); }
+  table.models td:last-child { text-align:right; color:var(--muted); font-size:12px; }
+  footer { padding:0 28px 26px; color:var(--muted); font-size:12px; }
+  code { font-family:var(--mono); font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>sdd-kit <small>· painel ao vivo</small></h1>
+  <span class="pill" id="project">—</span>
+  <span class="pill" id="profile" title="perfil de modelo">perfil —</span>
+  <span class="pill" id="autonomy" title="onde o fluxo para">autonomia —</span>
+  <span class="spacer"></span>
+  <span class="pill" id="status"><span class="dot"></span><span>conectando…</span></span>
+</header>
+<div class="waiting" id="waiting">✋ O Claude terminou o turno e está esperando você.</div>
+<main>
+  <div>
+    <section class="card">
+      <h2>Features em execução</h2>
+      <div id="features"><p class="empty">Nenhuma feature em execução.</p></div>
+    </section>
+    <section class="card">
+      <h2>Subagentes</h2>
+      <div class="agents" id="agents"><p class="empty">Nenhum subagente ainda.</p></div>
+    </section>
+  </div>
+  <div>
+    <section class="card">
+      <h2 id="cost-title">Consumo</h2>
+      <div id="cost"><p class="empty">Sem dados de consumo ainda.</p></div>
+    </section>
+    <section class="card">
+      <h2>Linha do tempo</h2>
+      <ul class="feed" id="feed"></ul>
+    </section>
+    <section class="card">
+      <h2>Modelo por fase</h2>
+      <table class="models" id="models"></table>
+    </section>
+  </div>
+</main>
+<footer>
+  Lê <code>.sdd/events.jsonl</code> e as travas do projeto via <code>sddctl.py dashboard</code>. Nada sai da máquina.
+  Valores em US$ são estimativa a preço de API (<code>sdd/report/pricing.json</code>); no plano Pro/Max o que pesa é o
+  consumo do limite. Modo demonstração: <code>?demo=1</code>.
+</footer>
+
+<script>
+"use strict";
+const FLOW = [
+  ["sdd-requirements", "requisitos"], ["approval", "aprovação"], ["sdd-design", "design"],
+  ["sdd-backlog", "backlog"], ["sdd-analyze", "análise"], ["sdd-delivery", "entrega"],
+  ["sdd-acceptance", "aceite"],
+];
+const QUICK = [["sdd-quick", "modo leve"], ["acceptance-human", "seu aceite"]];
+const APPROVE = /\b(aprovad[oa]|aprovo|segue|pode seguir|implementa|mergeia|aceito|ok)\b/i;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const hhmm = (ts) => new Date(ts * 1000).toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"});
+const modelClass = (m) => (/opus/.test(m) ? "opus" : /sonnet/.test(m) ? "sonnet" : /haiku/.test(m) ? "haiku" : "");
+const badge = (m) => m ? `<span class="model ${modelClass(m)}">${esc(m)}</span>` : "";
+
+function featureView(lock, events, models) {
+  const mine = events.filter((e) => e.feature === lock.feature);
+  const quick = (lock.phase || "").includes("quick") || mine.some((e) => e.phase === "sdd-quick");
+  const flow = quick ? QUICK : FLOW;
+  let current = lock.phase || (mine.filter((e) => e.type === "phase").pop() || {}).phase || flow[0][0];
+  // aprovação humana entre requisitos e design
+  const reqIdx = mine.findIndex((e) => e.type === "phase" && e.phase === "sdd-requirements");
+  const approved = reqIdx >= 0 && mine.slice(reqIdx).some((e) => e.type === "human" && APPROVE.test(e.text || ""));
+  const last = events[events.length - 1] || {};
+  if (current === "sdd-requirements" && last.type === "waiting" && !approved) current = "approval";
+  if (quick && last.type === "waiting" && current === "sdd-quick" && mine.some((e) => e.type === "log" && /pronto|verde/.test(e.text || ""))) current = "acceptance-human";
+  const idx = Math.max(0, flow.findIndex(([k]) => k === current));
+  const steps = flow.map(([key, label], i) => {
+    const cls = ["step", key === "approval" || key === "acceptance-human" ? "gate" : "",
+                 i < idx ? "done" : i === idx ? "now" : ""].join(" ");
+    const ph = key.replace("sdd-", "");
+    const m = models && models[ph] ? models[ph].model : "";
+    return `<div class="${cls}"><b>${label}</b><span class="m">${key.startsWith("sdd-") ? esc(m) : "humano"}</span></div>`;
+  }).join('<span class="arrow">→</span>');
+  let task = "";
+  const t = /T(\d+)\s*de\s*(\d+)/.exec(lock.task || "");
+  if (t) task = `<div class="task"><span>task <b>${esc(lock.task)}</b></span><span class="bar"><i style="width:${Math.round((t[1] - 1) / t[2] * 100)}%"></i></span></div>`;
+  return `<div class="feature">
+    <div class="top"><span class="id">${esc(lock.feature)}</span>
+      <span class="meta">${quick ? "modo leve · " : ""}branch <code>${esc(lock.branch)}</code>${lock.worktree ? ` · worktree <code>${esc(String(lock.worktree).split("/").pop())}</code>` : ""} · dono ${esc(lock.owner || "—")}</span></div>
+    <div class="pipeline">${steps}</div>${task}
+    ${lock.next ? `<div class="next">próxima ação: ${esc(lock.next)}</div>` : ""}
+  </div>`;
+}
+
+const ICON = { phase:"▶", agent_start:"⑂", agent_end:"✓", agent_bg:"⋯", human:"🙋", waiting:"✋", log:"•", lock:"🔒" };
+function feedText(e) {
+  switch (e.type) {
+    case "phase": return `fase <b>${esc(e.phase)}</b> ${badge(e.model)}`;
+    case "agent_start": return `subagente: ${esc(e.desc)} ${badge(e.model)}`;
+    case "agent_end": return `<span class="who">terminou:</span> ${esc(e.desc || "subagente em segundo plano")}`;
+    case "agent_bg": return `<span class="who">subagente segue em segundo plano</span>`;
+    case "human": return `<span class="who">você:</span> “${esc(e.text)}”`;
+    case "waiting": return `<span class="who">esperando você</span>`;
+    case "log": return `${e.feature ? `<code>${esc(e.feature)}</code> ` : ""}${esc(e.text)}`;
+    case "lock": return `${esc(e.feature)}: ${e.action === "acquire" ? "trava adquirida" : e.action === "release" ? "trava liberada" : esc([e.phase, e.task].filter(Boolean).join(" · "))}`;
+    default: return esc(e.type);
+  }
+}
+
+function render(state, mode) {
+  $("project").textContent = `${state.project || "—"} · ${state.branch || "sem git"}`;
+  const cfg = state.config || {};
+  $("profile").textContent = `perfil ${cfg.profile || "equilibrado"}`;
+  $("autonomy").textContent = `autonomia ${cfg.autonomy || "task"} · leve ${cfg.quick_autonomy || "acceptance"}`;
+  const st = $("status");
+  st.className = "pill " + (mode === "demo" ? "demo" : mode === "live" ? "live" : "");
+  st.lastElementChild.textContent = mode === "demo" ? "demonstração" : mode === "live" ? "ao vivo" : "desconectado";
+
+  const events = state.events || [];
+  const locks = (state.locks || []).filter((l) => !l.expired);
+  $("features").innerHTML = locks.length
+    ? locks.map((l) => featureView(l, events, cfg.models)).join("")
+    : '<p class="empty">Nenhuma feature em execução. Peça algo ao Claude ("quero…", "tem um bug em…").</p>';
+
+  const last = events[events.length - 1];
+  $("waiting").classList.toggle("on", !!last && last.type === "waiting");
+
+  const agents = new Map();
+  for (const e of events) {
+    const key = e.id || e.desc;
+    if (e.type === "agent_start") agents.set(key, { ...e, done: false });
+    if (e.type === "agent_bg" && agents.has(key)) agents.get(key).bg = true;
+    if (e.type === "agent_end" && e.handback) {
+      const all = [...agents.values()];
+      const open = all.find((a) => !a.done && a.bg) || all.find((a) => !a.done);
+      if (open) open.done = true;
+    } else if (e.type === "agent_end" && agents.has(key)) agents.get(key).done = true;
+  }
+  const list = [...agents.values()].slice(-8).reverse();
+  $("agents").innerHTML = list.length ? list.map((a) => `<div class="agent ${a.done ? "end" : ""}">
+      <span class="spin"></span><span class="desc">${esc(a.desc)}<div class="who">${esc(a.agent)}${a.feature ? " · " + esc(a.feature) : ""}</div></span>${badge(a.model)}</div>`).join("")
+    : '<p class="empty">Nenhum subagente ainda. Eles aparecem quando uma fase é delegada ou tasks [P] rodam em paralelo.</p>';
+
+  $("feed").innerHTML = events.slice(-40).reverse().map((e) =>
+    `<li><time>${hhmm(e.ts)}</time><span>${ICON[e.type] || "•"}</span><span>${feedText(e)}</span></li>`).join("")
+    || '<li class="empty">Sem eventos ainda.</li>';
+
+  const c = state.cost;
+  const plan = (cfg.billing || "plan") !== "api";
+  $("cost-title").textContent = plan ? "Consumo" : "Custo estimado";
+  if (c && c.by_phase) {
+    const fmtTok = (n) => n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " mi" : n >= 1e3 ? Math.round(n / 1e3) + " mil" : String(n);
+    const usd = (v) => "US$ " + v.toFixed(2).replace(".", ",");
+    const phases = Object.entries(c.by_phase).sort((a, b) => b[1].usd - a[1].usd).slice(0, 8);
+    const max = Math.max(0.0001, ...phases.map(([, v]) => plan ? v.tokens : v.usd));
+    const models = Object.entries(c.by_model || {});
+    const totalUsd = Math.max(0.0001, models.reduce((a, [, v]) => a + v.usd, 0));
+    const short = (m) => m.replace("claude-", "");
+    const head = plan
+      ? `<div class="cost-total">${fmtTok(c.tokens || 0)} <small>tokens</small></div>
+         <div class="note">equivalente a preço de API: ${usd(c.total_usd)} — no plano você não paga isso, ele consome o seu limite</div>`
+      : `<div class="cost-total">${usd(c.total_usd)}${c.fx_to_brl ? ` <small>≈ R$ ${(c.total_usd * c.fx_to_brl).toFixed(2).replace(".", ",")}</small>` : ""}</div>`;
+    const share = `<div class="share" title="fatia de cada modelo no consumo (peso pelo preço)">${models.map(([m, v]) =>
+      `<i class="${modelClass(m)}" style="width:${(v.usd / totalUsd * 100).toFixed(1)}%"></i>`).join("")}</div>
+      <div style="margin-top:6px">${models.map(([m, v]) => `${badge(short(m))} <small>${Math.round(v.usd / totalUsd * 100)}%</small>`).join(" ")}</div>`;
+    const rows = phases.map(([p, v]) => {
+      const ran = Object.keys(v.models || {}).map(short);
+      return `<div class="row"><span>${esc(p)}</span><span class="bar"><i style="width:${((plan ? v.tokens : v.usd) / max * 100).toFixed(0)}%"></i></span><span>${plan ? fmtTok(v.tokens) : "$" + v.usd.toFixed(2)}</span></div>
+        <div style="margin:-2px 0 4px 104px">${ran.map((m) => badge(m)).join(" ")}</div>`;
+    }).join("");
+    // fase que rodou num modelo diferente do planejado
+    const fam = (m) => (/opus/.test(m) ? "opus" : /sonnet/.test(m) ? "sonnet" : /haiku/.test(m) ? "haiku" : m);
+    const planned = cfg.models || {};
+    const off = phases.filter(([p, v]) => planned[p] && Object.keys(v.models || {}).length &&
+      !Object.keys(v.models).some((m) => fam(m) === planned[p].model));
+    const warn = off.length ? `<div class="warn">⚠ ${off.map(([p, v]) => `<b>${esc(p)}</b> planejada em ${esc(planned[p].model)}, rodou em ${Object.keys(v.models).map(short).join(", ")}`).join("; ")}.
+      A fase não foi delegada a um subagente. Abra a sessão no modelo certo (<code>claude --model ${esc(planned[off[0][0]].model)}</code>) ou atualize o kit.</div>` : "";
+    $("cost").innerHTML = head + share + `<div class="rows">${rows}</div>` + warn;
+  }
+
+  const models = cfg.models || {};
+  $("models").innerHTML = Object.entries(models).map(([ph, v]) =>
+    `<tr><td>${esc(ph)}</td><td>${badge(v.model)}</td><td>${esc(v.origin)}</td></tr>`).join("");
+}
+
+// ------------------------------------------------------------------ modo ao vivo
+async function poll() {
+  try {
+    const r = await fetch("api/state", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    render(await r.json(), "live");
+  } catch (e) {
+    if (!demoStarted) startDemo();
+    return;
+  }
+  setTimeout(poll, 1500);
+}
+
+// ------------------------------------------------------------------ modo demonstração
+// Roteiro simulado: uma feature completa e um bug em paralelo pelo modo leve. Serve para
+// mostrar o kit trabalhando (GIF/vídeo) sem precisar de um projeto real.
+let demoStarted = false;
+function startDemo() {
+  demoStarted = true;
+  const M = { constitution:"opus", discovery:"opus", requirements:"opus", design:"opus", backlog:"sonnet",
+              analyze:"sonnet", delivery:"sonnet", acceptance:"opus", state:"haiku", report:"sonnet", quick:"sonnet" };
+  const models = Object.fromEntries(Object.entries(M).map(([k, v]) => [k, { model: v, origin: "perfil equilibrado" }]));
+  const F = "003-exportar-csv", Q = "004-data-em-branco";
+  const lockA = { feature: F, branch: "feat/exportar-csv", owner: "edu", worktree: "todo-api" };
+  const lockB = { feature: Q, branch: "fix/data-em-branco", owner: "edu", worktree: "todo-api-004" };
+  const script = [
+    [{ type:"human", text:"quero exportar as tarefas em CSV" }],
+    [{ type:"lock", action:"acquire", feature:F }, { set:[lockA, { phase:"sdd-requirements" }] }],
+    [{ type:"phase", phase:"sdd-requirements", model:"opus", feature:F }],
+    [{ type:"log", feature:F, text:"requirements.md: 3 requisitos EARS, 4 critérios de aceite" }, { cost:["requirements", .41, "opus"] }],
+    [{ type:"waiting" }],
+    [{ type:"human", text:"aprovado" }],
+    [{ type:"phase", phase:"sdd-design", model:"opus", feature:F }, { set:[lockA, { phase:"sdd-design" }] }],
+    [{ type:"log", feature:F, text:"design.md pronto: 3 arquivos, branch feat/exportar-csv" }, { cost:["design", .52, "opus"] }],
+    [{ type:"human", text:"tem um bug: tarefa sem data aparece como 'null'" }],
+    [{ type:"lock", action:"acquire", feature:Q }, { set:[lockB, { phase:"sdd-quick" }] }, { type:"phase", phase:"sdd-quick", model:"sonnet", feature:Q }],
+    [{ type:"phase", phase:"sdd-backlog", model:"sonnet", feature:F }, { set:[lockA, { phase:"sdd-backlog" }] }, { type:"log", feature:Q, text:"vermelho: test_data_vazia falha" }],
+    [{ type:"log", feature:F, text:"tasks.md: 4 tasks (T2 e T3 em paralelo)" }, { cost:["backlog", .09, "sonnet"] }],
+    [{ type:"phase", phase:"sdd-analyze", model:"sonnet", feature:F }, { set:[lockA, { phase:"sdd-analyze" }] }, { type:"log", feature:Q, text:"verde: 13 passed · gate segurança ok" }, { cost:["quick", .18, "sonnet"] }],
+    [{ type:"log", feature:F, text:"analyze: consistente" }, { type:"log", feature:Q, text:"quick.md pronto, esperando seu aceite" }, { set:[lockB, { next:"aceitar a correção" }] }],
+    [{ type:"phase", phase:"sdd-delivery", model:"sonnet", feature:F }, { set:[lockA, { phase:"sdd-delivery", task:"T1 de 4" }] }],
+    [{ type:"log", feature:F, text:"T1 done: vermelho → verde" }, { cost:["delivery", .21, "sonnet"] }, { set:[lockA, { task:"T2 de 4" }] }],
+    [{ type:"agent_start", id:"a2", desc:"T2 [P] serializar tarefas em CSV", agent:"general-purpose", model:"sonnet", feature:F },
+     { type:"agent_start", id:"a3", desc:"T3 [P] cabeçalho e escape de vírgulas", agent:"general-purpose", model:"sonnet", feature:F }],
+    [{ type:"agent_end", id:"a3", desc:"T3 [P] cabeçalho e escape de vírgulas" }, { type:"log", feature:F, text:"T3 done: 3 casos de borda verdes" }],
+    [{ type:"agent_end", id:"a2", desc:"T2 [P] serializar tarefas em CSV" }, { type:"log", feature:F, text:"T2 done: vermelho → verde" }, { cost:["delivery", .34, "sonnet"] }, { set:[lockA, { task:"T4 de 4" }] }],
+    [{ type:"log", feature:F, text:"T4 done: GET /tasks.csv responde text/csv" }, { cost:["delivery", .17, "sonnet"] }],
+    [{ type:"phase", phase:"sdd-acceptance", model:"opus", feature:F }, { set:[lockA, { phase:"sdd-acceptance", task:"" }] }],
+    [{ type:"agent_start", id:"g1", desc:"gate Segurança (P7) contra o diff", agent:"Explore", model:"haiku", feature:F }],
+    [{ type:"agent_end", id:"g1", desc:"gate Segurança (P7) contra o diff" }, { type:"log", feature:F, text:"acceptance.md: aprovado · docs/features/tarefas.md atualizado" }, { cost:["acceptance", .38, "opus"] }, { set:[lockA, { next:"dizer \"mergeia\" para liberar o merge" }] }],
+    [{ type:"waiting" }],
+    [{ type:"human", text:"mergeia" }],
+    [{ type:"lock", action:"release", feature:F }, { drop:F }, { type:"log", feature:F, text:"merge feito · trava liberada" }],
+    [{ type:"human", text:"aceito a correção do bug" }],
+    [{ type:"lock", action:"release", feature:Q }, { drop:Q }],
+  ];
+  let state, i, t0;
+  const reset = () => {
+    state = { project: "todo-api (demonstração)", branch: "feat/exportar-csv", locks: [], events: [],
+              config: { profile: "equilibrado", autonomy: "task", quick_autonomy: "acceptance", models, billing: "plan" },
+              cost: { total_usd: 0, tokens: 0, fx_to_brl: 5.2, by_phase: {}, by_model: {} } };
+    i = 0; t0 = Date.now() / 1000 - 3600;
+  };
+  reset();
+  const tick = () => {
+    if (i >= script.length) { setTimeout(() => { reset(); render(state, "demo"); setTimeout(tick, 1600); }, 4000); return; }
+    for (const step of script[i]) {
+      if (step.set) {
+        const [base, patch] = step.set;
+        let l = state.locks.find((x) => x.feature === base.feature);
+        if (!l) { l = { ...base }; state.locks.push(l); }
+        Object.assign(l, patch);
+      } else if (step.drop) {
+        state.locks = state.locks.filter((x) => x.feature !== step.drop);
+      } else if (step.cost) {
+        const [ph, v, m] = step.cost, c = state.cost, name = "claude-" + m;
+        const tokens = Math.round(v / { opus: 5, sonnet: 2, haiku: 1 }[m] * 4600000);  // ~cache-read domina
+        const p = c.by_phase[ph] || (c.by_phase[ph] = { usd: 0, tokens: 0, models: {} });
+        p.usd += v; p.tokens += tokens; p.models[name] = (p.models[name] || 0) + v;
+        const mm = c.by_model[name] || (c.by_model[name] = { usd: 0, tokens: 0 });
+        mm.usd += v; mm.tokens += tokens;
+        c.total_usd += v; c.tokens += tokens;
+      } else {
+        state.events.push({ ts: t0 + i * 95, ...step });
+      }
+    }
+    i++;
+    render(state, "demo");
+    setTimeout(tick, script[i - 1].some((s) => s.type === "waiting") ? 2600 : 1500);
+  };
+  tick();
+}
+
+if (new URLSearchParams(location.search).has("demo") || location.protocol === "file:") startDemo();
+else poll();
+</script>
+</body>
+</html>

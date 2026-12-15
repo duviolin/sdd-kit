@@ -16,6 +16,16 @@ cruzando os **transcripts locais** do Claude Code com os **artefatos SDD** do re
 
 Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **não envia nada**.
 
+## Antes de tudo: modelo da fase (obrigatório)
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model report`. Se o modelo indicado for
+**o mesmo desta sessão**, seguir normalmente. Se for **outro**, é **obrigatório** fazer o trabalho da fase num
+subagente (ferramenta Agent) com `model` igual ao indicado, passando este arquivo e os caminhos
+dos artefatos, e revisar o resultado antes de mostrar ao humano. Se a fase precisar perguntar
+algo ao humano, o subagente devolve as perguntas e esta sessão pergunta. (O `model:` do
+frontmatter só vale quando a pessoa digita `/sdd-kit:sdd-report`; quando a skill dispara sozinha, a
+sessão mantém o modelo dela, por isso a delegação.)
+
 ## Escopo
 
 - **Feature:** relatório de uma feature — usa a branch da feature (`feat|fix|chore/<slug>`) e
@@ -33,7 +43,8 @@ Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **nã
      com a parte de qualidade (não inventar números).
 2. **Qualidade & governança (dos artefatos).** Ler, quando existirem:
    - `tasks.md` → nº de tasks, quantas `done` **com evidência objetiva**, re-trabalho (reabertas/`blocked`).
-   - `state.md` → histórico: checkpoints humanos, gates do `sdd-analyze`, o que foi retomado.
+   - `specs/HISTORY.md` → histórico: checkpoints humanos, gates do `sdd-analyze`, o que foi retomado
+     (projetos antigos podem ainda ter a tabela de histórico dentro do `state.md`).
    - `requirements.md` → checkpoint de aprovação do pedido.
    - `design.md` → guidelines aplicadas.
    - `acceptance.md` → veredito final e conformidade com a `constitution.md`.
@@ -42,8 +53,15 @@ Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **nã
    - `hh:mm` a partir dos segundos; `R$` a partir de `US$ × fx_to_brl` (se `fx_to_brl` != null).
    - **custo por task** = custo / nº de tasks entregues.
    - **% pensar vs executar** = custo das fases de decisão (constitution, discovery, requirements,
-     design, acceptance) sobre o total, vs execução (backlog, analyze, delivery) + registro (state).
-4. **Ler os números, não só listar.** No resumo executivo, dizer o que a métrica significa
+     design, acceptance) sobre o total, vs execução (backlog, analyze, delivery, quick) + registro (state).
+   - **perfil de modelo** ativo (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py models`), para
+     quem ler o relatório saber se o custo veio do `economico`, `equilibrado` ou `maximo`.
+4. **Plano ou API:** ler `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py config billing`. Com
+   `"plan"` (padrão — Pro/Max/Team), o destaque é **consumo** (tokens e fatia de cada modelo) e o valor
+   em US$ aparece como "equivalente a preço de API", deixando claro que não é dinheiro gasto. Com
+   `"api"`, o valor é custo. Mostrar também, por fase, o **modelo que rodou** (`by_phase.*.models`)
+   e apontar fase que rodou num modelo diferente do planejado.
+5. **Ler os números, não só listar.** No resumo executivo, dizer o que a métrica significa
    (ex.: "78% do gasto foi em decisão → o erro foi decidido no texto, barato").
 
 ## Regras

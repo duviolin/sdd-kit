@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
 """sdd-lock — PreToolUse hook do sdd-kit.
 
-Trava cooperativa REFORÇADA: se existir `.sdd/lock` no projeto e a branch dona for diferente da
-branch atual, bloqueia Edit/Write/MultiEdit/NotebookEdit — evitando que outra janela de contexto
-sobrescreva o trabalho em andamento. É no-op em qualquer projeto sem `.sdd/lock`.
+Trava cooperativa REFORÇADA: se esta worktree tem uma feature presa a ela (trava em
+`<git-common-dir>/sdd-locks/` desde a v2.0, ou o `.sdd/lock` legado) e a branch atual não é a
+dessa feature, bloqueia escrita — Edit/Write/MultiEdit/NotebookEdit e, desde a v1.4, Bash que
+grava (git commit/push/merge…, sed -i, redirecionamento `>`, tee, rm, mv, cp…). Evita que outra
+janela de contexto sobrescreva o trabalho em andamento. É no-op em worktree sem trava.
+Várias features podem rodar em paralelo, cada uma na sua worktree (ver sddctl.py worktree).
 
 Protocolo: lê o JSON do PreToolUse no stdin. exit 0 = permite; exit 2 = bloqueia (stderr volta
-para o modelo). Edições a `state.md` e a `.sdd/` seguem sempre liberadas (para gestão/override).
+para o modelo). Edições a `state.md` e a `.sdd/` seguem sempre liberadas (para gestão/override),
+e `git checkout/switch` também (é o jeito de voltar para a branch dona).
 """
-import sys, os, json, time, subprocess
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _sddlib as L  # noqa: E402
 
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
-TTL_SECONDS = 8 * 3600
 
 
 def allow():
@@ -29,47 +37,44 @@ def main():
     except Exception:
         allow()
 
-    if data.get("tool_name", "") not in WRITE_TOOLS:
+    tool = data.get("tool_name", "")
+    if tool not in WRITE_TOOLS and tool != "Bash":
         allow()
 
-    cwd = data.get("cwd") or os.getcwd()
-    lock_path = os.path.join(cwd, ".sdd", "lock")
-    if not os.path.isfile(lock_path):
-        allow()
+    root = L.project_root(data.get("cwd"))
+    locks = L.locks_for_worktree(root)
+    if not locks:
+        allow()  # nenhuma feature presa a esta worktree
 
-    # Nunca bloquear a gestão do próprio estado/lock.
     tin = data.get("tool_input") or {}
-    fp = tin.get("file_path") or tin.get("notebook_path") or ""
-    if os.path.basename(fp) == "state.md" or (os.sep + ".sdd" + os.sep) in fp \
-            or fp.endswith(os.sep + ".sdd"):
+    if tool == "Bash":
+        if not L.bash_writes_outside(root, tin.get("command", ""), L.is_sdd_bookkeeping):
+            allow()
+        what = "comando Bash que grava"
+    else:
+        fp = tin.get("file_path") or tin.get("notebook_path") or ""
+        if L.is_sdd_bookkeeping(L.rel(root, fp)):
+            allow()  # nunca bloquear a gestão do próprio estado/lock
+        what = "edição"
+
+    cur = L.current_branch(root)
+    live = []
+    for lk in locks:
+        if L.is_expired(lk):
+            print(f"[sdd-lock] lock expirado (> 8h) de {lk.get('feature')} / {lk.get('branch')} "
+                  f"— ignorando; revise o state.md.", file=sys.stderr)
+            continue
+        if cur and lk.get("branch") == cur:
+            allow()  # esta worktree está na branch de uma feature dela — segue o trabalho
+        live.append(lk)
+    if not live:
         allow()
 
-    try:
-        lock = json.load(open(lock_path))
-    except Exception:
-        allow()
-
-    ts = lock.get("ts", 0)
-    if ts and (time.time() - ts) > TTL_SECONDS:
-        print("[sdd-lock] lock expirado (> 8h) de "
-              f"{lock.get('feature')} / {lock.get('branch')} — permitindo; revise o state.md.",
-              file=sys.stderr)
-        allow()
-
-    try:
-        cur = subprocess.check_output(
-            ["git", "-C", cwd, "rev-parse", "--abbrev-ref", "HEAD"],
-            stderr=subprocess.DEVNULL).decode().strip()
-    except Exception:
-        cur = ""
-
-    locked_branch = lock.get("branch", "")
-    if locked_branch and cur and locked_branch == cur:
-        allow()  # mesma feature/branch — segue o trabalho
-
-    deny(f"trava ativa: feature '{lock.get('feature')}' na branch '{locked_branch}' "
-         f"(dono {lock.get('owner')}). Você está em '{cur or 'sem git'}'. "
-         f"Use sdd-state (release) ou troque para a branch da feature. "
+    lk = live[0]
+    deny(f"{what} bloqueada — esta worktree pertence à feature '{lk.get('feature')}' na branch "
+         f"'{lk.get('branch')}' (dono {lk.get('owner')}). Você está em '{cur or 'sem git'}'. "
+         f"Volte para a branch da feature, libere a trava (sdd-state release) ou abra outra "
+         f"worktree para trabalhar em paralelo (sddctl.py worktree). "
          f"Edições a state.md/.sdd continuam liberadas.")
 
 
