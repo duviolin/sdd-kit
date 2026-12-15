@@ -6,7 +6,8 @@ description: >-
   starting, pausing, resuming or finishing SDD work, when the user says "onde
   paramos", "retomar", "status", "trava", "lock", "o que está rodando", "em
   paralelo", "worktree", "perfil de modelo", "usa o perfil econômico", "põe opus
-  no delivery", or when any SDD skill needs to know what is in progress.
+  no delivery", "painel", "dashboard", "abre o painel", or when any SDD skill
+  needs to know what is in progress.
   Reads/updates state.md, the locks (sddctl.py) and specs/HISTORY.md.
 ---
 
@@ -44,6 +45,9 @@ Utilitário: `CTL="python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py"` (rodar 
   `$CTL set models.delivery --unset`. Confirmar mostrando `$CTL models`. Perfis: `economico`,
   `equilibrado` (padrão, melhor custo-benefício), `maximo` — ver
   `${CLAUDE_PLUGIN_ROOT}/sdd/guidelines/model-selection.md`.
+- **painel ao vivo:** "abre o painel" → rodar `$CTL dashboard` **em segundo plano** (é um servidor)
+  e passar o endereço (`http://127.0.0.1:8765/`). Porta ocupada: `--port <outra>`. Para gravar
+  GIF/vídeo de divulgação: `$CTL dashboard --demo`.
 - **enxugar (migração v1):** se o `state.md` ainda tiver a tabela de histórico antiga,
   `$CTL compact-state` uma vez.
 

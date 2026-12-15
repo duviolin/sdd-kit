@@ -41,6 +41,8 @@ DEFAULT_CONFIG = {
     "living_docs": None,
     # Pasta dos gates do projeto (checklists extras por fase).
     "gates_dir": ".sdd/gates",
+    # Registra eventos em .sdd/events.jsonl para o painel ao vivo (sddctl.py dashboard).
+    "events": True,
 }
 
 
@@ -341,4 +343,40 @@ def active_lock_for_branch(root, branch):
     for lk in locks_for_worktree(root):
         if lk.get("branch") == branch and not is_expired(lk):
             return lk
+    return None
+
+
+# ---------------------------------------------------------------- eventos (painel) ------------
+
+EVENTS_REL = os.path.join(".sdd", "events.jsonl")
+EVENTS_MAX_BYTES = 2_000_000  # acima disso o arquivo é girado (events.jsonl.1)
+
+
+def uses_sdd(root):
+    """Só registra eventos em projeto que usa o kit (evita sujar outros repositórios)."""
+    return any(os.path.exists(os.path.join(root, p)) for p in (".sdd", "state.md", "specs"))
+
+
+def emit_event(root, event):
+    """Acrescenta um evento em .sdd/events.jsonl. Nunca lança exceção."""
+    import time as _t
+    try:
+        if not uses_sdd(root) or load_config(root).get("events") is False:
+            return
+        path = os.path.join(root, EVENTS_REL)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path) and os.path.getsize(path) > EVENTS_MAX_BYTES:
+            os.replace(path, path + ".1")
+        event = dict(event)
+        event.setdefault("ts", _t.time())
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(event, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+
+def feature_for_branch(root, branch):
+    for lk in all_locks(root):
+        if lk.get("branch") == branch:
+            return lk.get("feature")
     return None

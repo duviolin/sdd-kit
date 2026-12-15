@@ -59,6 +59,7 @@ sdd-kit/
 │   ├── report/             # usage.py (agregador de tokens/tempo/custo) + pricing.json (editável)
 │   └── hooks/              # sdd-lock.py — o script da trava
 ├── docs/index.html         # documentação visual
+├── docs/painel.html        # painel ao vivo (cópia pública, abre em modo demonstração)
 ├── examples/todo-api/      # projeto de exemplo com a spec 001 completa
 ├── tests/                  # testes do kit (pytest) — rodam na CI a cada PR
 ├── CHANGELOG.md            # histórico de versões (semver)
@@ -109,6 +110,24 @@ Ligadas em `.sdd/config.json` (crie com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scrip
   fases que você escolher, sem editar o kit. Modelo em `sdd/templates/gate.md`.
 
 Detalhes e todas as chaves em [`sdd/README.md`](sdd/README.md#configuração-do-projeto-sddconfigjson).
+
+## Painel ao vivo
+
+![Painel do sdd-kit em modo demonstração](docs/painel-demo.gif)
+
+Uma página local que mostra o kit trabalhando: a fase de cada feature (com o modelo que está
+rodando), a parada de aprovação, a task atual, os subagentes abertos e o custo estimado por fase.
+Peça "abre o painel" ou rode, na raiz do projeto:
+
+```bash
+python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py dashboard     # http://127.0.0.1:8765/
+python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py dashboard --demo   # roteiro simulado, para GIF/vídeo
+```
+
+Os hooks do plugin gravam os eventos em `.sdd/events.jsonl` (fase iniciada, subagente criado e
+terminado, mensagem do humano, espera) e o `sddctl` junta com as travas e o `usage.py`. Nada sai
+da máquina; `"events": false` no `.sdd/config.json` desliga. Sem servidor, abrir
+[`docs/painel.html`](docs/painel.html) direto no navegador mostra a demonstração.
 
 ## Modelo por fase (troca automática, com perfis)
 

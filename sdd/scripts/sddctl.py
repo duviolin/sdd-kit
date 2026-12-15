@@ -21,6 +21,7 @@ Uso (a partir da raiz do projeto-alvo):
   python3 sddctl.py model <fase>                  # modelo efetivo da fase: "<modelo> inline|delegate"
   python3 sddctl.py autonomy [quick]              # task | phase | acceptance
   python3 sddctl.py gates <fase>                  # gates do projeto que valem nesta fase
+  python3 sddctl.py dashboard [--port 8765] [--demo]   # painel ao vivo no navegador
 """
 import argparse
 import datetime as dt
@@ -209,6 +210,8 @@ def append_history(root, rows):
 
 def cmd_log(root, args):
     append_history(root, [(args.when or now(), args.feature, args.phase, " ".join(args.event))])
+    L.emit_event(root, {"type": "log", "feature": args.feature, "phase": args.phase,
+                        "text": " ".join(args.event), "branch": L.current_branch(root)})
     print(f"registrado em {HISTORY_REL}")
     return 0
 
@@ -295,12 +298,14 @@ def cmd_lock(root, args):
             print(f"erro: limite de {limit} feature(s) em paralelo atingido (max_parallel).",
                   file=sys.stderr)
             return 3
-        lk = {"feature": feature, "branch": branch, "owner": args.owner or os.environ.get("USER", "?"),
+        lk = {"feature": feature, "branch": branch, "owner": args.owner or os.environ.get("USER") or os.environ.get("USERNAME") or "sessão",
               "worktree": root, "phase": args.phase or "", "task": "", "next": "",
               "ts": time.time(), "started": now()}
         if isinstance(mine, dict):
             lk["started"] = mine.get("started", lk["started"])
         _write_json(path, lk)
+        L.emit_event(root, {"type": "lock", "action": "acquire", "feature": feature,
+                            "branch": branch, "phase": lk["phase"]})
         print(json.dumps(_public(lk), ensure_ascii=False))
         return 0
 
@@ -315,6 +320,9 @@ def cmd_lock(root, args):
                 lk[key] = val
         lk["ts"] = time.time()
         _write_json(path, lk)
+        L.emit_event(root, {"type": "lock", "action": "update", "feature": feature,
+                            "branch": lk.get("branch"), "phase": lk.get("phase"),
+                            "task": lk.get("task"), "next": lk.get("next")})
         print(json.dumps(_public(lk), ensure_ascii=False))
         return 0
 
@@ -328,6 +336,8 @@ def cmd_lock(root, args):
     if isinstance(lg, dict) and lg.get("feature") == feature:
         os.remove(legacy)
         removed = True
+    if removed:
+        L.emit_event(root, {"type": "lock", "action": "release", "feature": feature})
     print("liberada" if removed else "nada a liberar")
     return 0
 
@@ -433,6 +443,96 @@ def cmd_gates(root, args):
     return 0
 
 
+# ---------------------------------------------------------------- painel ---------------------
+
+DASHBOARD_HTML = os.path.join(KIT, "dashboard", "index.html")
+
+
+def read_events(root, limit=400):
+    path = os.path.join(root, L.EVENTS_REL)
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8", errors="ignore") as fh:
+        lines = fh.readlines()[-limit:]
+    out = []
+    for line in lines:
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out
+
+
+def dashboard_state(root, cost=None):
+    cfg = L.load_config(root)
+    models = {ph: dict(zip(("model", "origin"), L.effective_model(cfg, ph)))
+              for ph in L.MODEL_PROFILES[L.DEFAULT_PROFILE]}
+    return {
+        "project": os.path.basename(root),
+        "branch": L.current_branch(root),
+        "locks": [dict(_public(lk), expired=L.is_expired(lk)) for lk in L.all_locks(root)],
+        "events": read_events(root),
+        "config": {"profile": cfg.get("model_profile"), "models": models,
+                   "autonomy": cfg.get("autonomy"), "quick_autonomy": cfg.get("quick_autonomy")},
+        "cost": cost,
+    }
+
+
+def _usage(root):
+    import subprocess
+    try:
+        out = subprocess.run([sys.executable, os.path.join(KIT, "report", "usage.py"),
+                              "--project-dir", root], capture_output=True, text=True, timeout=30)
+        data = json.loads(out.stdout)
+        return {"total_usd": data["totals"]["cost_usd"],
+                "fx_to_brl": data["pricing"].get("fx_to_brl"),
+                "by_branch": {b: {"cost_usd": v["cost_usd"], "turns": v["turns"],
+                                  "by_phase": {p: x["cost_usd"] for p, x in v["by_phase"].items()},
+                                  "by_model": {m: x["cost_usd"] for m, x in v["by_model"].items()}}
+                              for b, v in data["branches"].items()}}
+    except Exception:
+        return None
+
+
+def cmd_dashboard(root, args):
+    import http.server
+    import time
+    cache = {"t": 0, "cost": None}
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            path = self.path.split("?", 1)[0]
+            if path in ("/", "/index.html"):
+                with open(DASHBOARD_HTML, "rb") as fh:
+                    self._send(200, fh.read(), "text/html; charset=utf-8")
+            elif path == "/api/state":
+                if not args.no_cost and time.time() - cache["t"] > 30:
+                    cache["cost"], cache["t"] = _usage(root), time.time()
+                body = json.dumps(dashboard_state(root, cache["cost"]), ensure_ascii=False)
+                self._send(200, body.encode(), "application/json; charset=utf-8")
+            else:
+                self._send(404, b"{}", "application/json")
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+    url = f"http://127.0.0.1:{srv.server_address[1]}/" + ("?demo=1" if args.demo else "")
+    print(f"painel do sdd-kit em {url}  (Ctrl+C para parar)", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 # ---------------------------------------------------------------- main -----------------------
 
 def main(argv=None):
@@ -488,6 +588,11 @@ def main(argv=None):
     p = sub.add_parser("autonomy")
     p.add_argument("mode", nargs="?", default="full", choices=["full", "quick"])
     p.set_defaults(fn=cmd_autonomy)
+    p = sub.add_parser("dashboard")
+    p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--demo", action="store_true", help="abre com dados simulados (para GIF/vídeo)")
+    p.add_argument("--no-cost", action="store_true", help="não roda o usage.py")
+    p.set_defaults(fn=cmd_dashboard)
     p = sub.add_parser("gates")
     p.add_argument("phase")
     p.add_argument("--json", action="store_true")

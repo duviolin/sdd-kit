@@ -13,6 +13,20 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 A versão fica em `.claude-plugin/plugin.json` e em `.claude-plugin/marketplace.json`, sempre
 iguais (a CI confere), e cada versão publicada ganha uma tag `vX.Y.Z`.
 
+## [2.1.0] — 2026-12-15
+
+### Adicionado
+- **Painel ao vivo** (`sddctl.py dashboard`): página local que mostra cada feature em execução no
+  fluxo de fases (com o modelo de cada fase e a parada de aprovação), a task atual, os subagentes
+  abertos e terminados, a linha do tempo, o custo estimado por fase e por modelo e o perfil ativo.
+  Atualiza sozinha a cada 1,5 s. Nada sai da máquina.
+- Hook `sdd-events` (PreToolUse Skill/Agent, PostToolUse Agent, UserPromptSubmit, Stop) e eventos
+  do `sddctl` (log e travas) em `.sdd/events.jsonl`. Só grava em projeto que usa o kit;
+  `"events": false` desliga.
+- Modo demonstração (`--demo`, `?demo=1` ou abrir `docs/painel.html` direto), com um roteiro
+  simulado de uma feature completa e um bug em paralelo, para GIF e vídeo de divulgação.
+  `docs/painel-demo.gif` gerado a partir dele.
+
 ## [2.0.0] — 2026-12-15
 
 Modos de trabalho. É MAJOR porque muda o formato da trava e do `state.md`; veja "Migração".
@@ -117,6 +131,7 @@ Lições do Clave levadas de volta para o kit.
 - Primeira versão pública: 9 skills `sdd-*`, templates, guidelines, hook `sdd-lock` e
   marketplace do Claude Code.
 
+[2.1.0]: https://github.com/duviolin/sdd-kit/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/duviolin/sdd-kit/compare/v1.4.0...v2.0.0
 [1.4.0]: https://github.com/duviolin/sdd-kit/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/duviolin/sdd-kit/compare/c8bc42e...v1.3.0

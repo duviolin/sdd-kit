@@ -100,6 +100,7 @@ e põe os arquivos locais do kit (`.sdd/lock`, `.sdd/merge-approval`, `.sdd/even
 | `max_parallel` | `null` | Limite de features ativas ao mesmo tempo (uma por worktree). |
 | `living_docs` | `null` | Pasta da spec viva (ex.: `docs/features`), atualizada no aceite. |
 | `gates_dir` | `.sdd/gates` | Onde ficam os gates do projeto. |
+| `events` | `true` | Grava eventos em `.sdd/events.jsonl` para o painel ao vivo. |
 
 ### Gates e guidelines do projeto (extensões)
 
@@ -130,6 +131,7 @@ $CTL lock acquire|update|release <feature> [--branch b --phase p --task t --next
 $CTL status [--json]                      # features ativas em todas as worktrees
 $CTL worktree <feature> --branch feat/x   # nova worktree para trabalhar em paralelo
 $CTL gates <fase> [--json]                # gates do projeto que valem na fase
+$CTL dashboard [--port 8765] [--demo]     # painel ao vivo no navegador
 ```
 
 ## Assets deste pacote
@@ -141,6 +143,8 @@ $CTL gates <fase> [--json]                # gates do projeto que valem na fase
 - `hooks/` — `sdd-lock.py` (trava), `sdd-guard.py` (use o kit + merge com palavra),
   `sdd-prompt.py` (registra a palavra do humano) e `_sddlib.py` (código comum).
 - `scripts/` — `sddctl.py`, o utilitário que as skills chamam.
+- `dashboard/` — `index.html`, o painel ao vivo servido por `sddctl.py dashboard`. Os eventos vêm
+  do hook `sdd-events.py` (Skill, Agent, UserPromptSubmit, Stop) e do próprio `sddctl` (log e travas).
 
 > As skills referenciam estes assets via `${CLAUDE_PLUGIN_ROOT}/sdd/...`, resolvido pelo Claude Code
 > quando o plugin está ativo. Se `sdd/` estiver ausente/parcial, reinstale o plugin.
