@@ -52,6 +52,16 @@ Por isso, desde a 2.1, cada skill faz assim:
 
 O `sdd-state` é exceção: são comandos curtos, roda sempre no modelo da sessão.
 
+**A garantia (2.1, `model_enforce: "block"`, padrão).** Pedir para delegar não bastou: no teste real
+o backlog delegou ao Haiku e o analyze rodou inline em Sonnet. Agora o hook `sdd-model.py` garante:
+com uma feature ativa na branch, se o modelo da sessão principal é diferente do modelo da fase,
+o agente principal não consegue editar nem ler código, nem rodar Bash fora do kit e do git, e só
+pode abrir subagente com o modelo da fase. Dentro do subagente tudo passa. O hook sabe o modelo da
+sessão pelo `SessionStart`/`PostModelSwitch` (ou pelo transcript) e sabe que a chamada veio de um
+subagente pelo `agent_id` que o Claude Code manda aos hooks. A fase da trava é atualizada
+sozinha quando uma skill de fase é chamada. `model_enforce: "warn"` só avisa; `"off"` desliga.
+Limite: sem feature ativa (antes do `lock acquire` dos requisitos/quick) não há o que garantir.
+
 Consequências práticas:
 
 - **A sessão em Opus** decide nas fases de decisão e manda a execução para subagentes em

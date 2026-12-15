@@ -55,6 +55,10 @@ def main():
         if skill.startswith("sdd-"):
             model, origin = L.effective_model(L.load_config(root), skill)
             ev = {"type": "phase", "phase": skill, "model": model, "origin": origin}
+            # a trava passa a dizer a fase de verdade (o hook de modelo e o lembrete dependem dela)
+            lock = L.active_lock_for_branch(root, branch)
+            if lock and skill.removeprefix("sdd-") in L.FEATURE_PHASES and not data.get("agent_id"):
+                L.set_lock_phase(root, lock, skill)
     elif hook == "PreToolUse" and tool in AGENT_TOOLS:
         ev = {"type": "agent_start", "id": data.get("tool_use_id", ""),
               "desc": str(tin.get("description", ""))[:80],

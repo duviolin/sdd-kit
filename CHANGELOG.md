@@ -33,6 +33,13 @@ iguais (a CI confere), e cada versão publicada ganha uma tag `vX.Y.Z`.
   isso e avisa quando a fase rodou num modelo diferente do planejado.
 
 ### Corrigido
+- **Troca de modelo por fase agora é garantida, não só pedida.** Novo hook `sdd-model.py`
+  (`model_enforce: "block"`, padrão): com feature ativa e a sessão num modelo diferente do da
+  fase, o agente principal não edita/lê código nem abre subagente no modelo errado; o trabalho
+  só anda num subagente com o modelo da fase. O modelo da sessão vem do `SessionStart` /
+  `PostModelSwitch` (ou do transcript); chamadas de subagente são reconhecidas pelo `agent_id`.
+  A fase da trava passa a ser atualizada pelo hook quando a skill da fase é chamada.
+  `"warn"` só avisa; `"off"` desliga.
 - **Autonomia `phase` ignorada num "segue".** O lembrete da fase só chegava quando a skill
   carregava; nas mensagens seguintes o modelo voltava a pedir ok a cada task (teste real: 12
   "segue" para 12 tasks). Agora o hook de prompt, enquanto há feature ativa na branch, devolve a

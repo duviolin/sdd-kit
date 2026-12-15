@@ -37,6 +37,10 @@ DEFAULT_CONFIG = {
     # difere do frontmatter da skill, a fase roda num subagente com o modelo escolhido.
     "model_profile": "equilibrado",
     "models": {},
+    # Garantia da troca de modelo. "block" (padrão): com uma feature ativa, se a sessão está num
+    # modelo diferente do da fase, o hook nega edição/leitura de código e subagentes no modelo
+    # errado — o trabalho só anda num subagente com o modelo certo. "warn": só avisa. "off".
+    "model_enforce": "block",
     # Spec viva: pasta onde o aceite atualiza a descrição do comportamento atual. null = desligado.
     "living_docs": None,
     # Pasta dos gates do projeto (checklists extras por fase).
@@ -382,6 +386,89 @@ def is_background_launch(tool_response):
         blob = str(tool_response).lower()
     return any(k in blob for k in ("background", "async_launched", "running in the background",
                                    "\"async\"", "is_async"))
+
+
+# ---------------------------------------------------------------- modelo da sessão ------------
+
+FEATURE_PHASES = {"discovery", "requirements", "design", "backlog", "analyze", "delivery",
+                  "acceptance", "quick"}
+
+
+def model_family(name):
+    """'claude-haiku-5-5' / 'haiku' → 'haiku'. None se não der para saber (ex.: 'inherit')."""
+    n = str(name or "").lower()
+    for fam in ("haiku", "sonnet", "opus", "fable"):
+        if fam in n:
+            return fam
+    return None
+
+
+def _sessions_dir(root):
+    return os.path.join(os.path.dirname(locks_dir(root)), "sdd-sessions")
+
+
+def remember_session_model(root, session_id, model):
+    """Guarda o modelo da sessão (vem do SessionStart e do PostModelSwitch)."""
+    if not session_id or not model:
+        return
+    try:
+        d = _sessions_dir(root)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, re.sub(r"[^\w-]", "_", session_id) + ".json"), "w") as f:
+            json.dump({"model": model}, f)
+    except Exception:
+        pass
+
+
+def _model_from_transcript(path):
+    """Modelo da última resposta do agente principal no transcript (arquivo .jsonl)."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            size = f.tell()
+            f.seek(max(0, size - 512_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except Exception:
+        return None
+    for line in reversed(lines):
+        if '"assistant"' not in line:
+            continue
+        try:
+            msg = json.loads(line)
+        except Exception:
+            continue
+        model = (msg.get("message") or {}).get("model") if isinstance(msg, dict) else None
+        if model and model_family(model):
+            return model
+    return None
+
+
+def session_model(root, data):
+    """Modelo atual da sessão principal: o último SessionStart/troca de modelo; senão o transcript."""
+    sid = data.get("session_id") or ""
+    if sid:
+        saved = read_json(os.path.join(_sessions_dir(root), re.sub(r"[^\w-]", "_", sid) + ".json"))
+        if isinstance(saved, dict) and saved.get("model"):
+            return saved["model"]
+    if data.get("transcript_path"):
+        return _model_from_transcript(data["transcript_path"])
+    return None
+
+
+def set_lock_phase(root, lock, phase):
+    """Atualiza a fase da trava (feito pelo hook quando uma skill de fase é chamada)."""
+    import time as _t
+    path = lock.get("_path")
+    if not path:
+        return
+    data = {k: v for k, v in lock.items() if not k.startswith("_")}
+    data["phase"] = phase
+    data["ts"] = _t.time()
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
 
 def phase_reminder(cfg, skill, continuing=False):

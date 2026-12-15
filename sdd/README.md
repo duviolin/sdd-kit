@@ -97,6 +97,7 @@ e põe os arquivos locais do kit (`.sdd/lock`, `.sdd/merge-approval`, `.sdd/even
 | `quick_autonomy` | `acceptance` | Mesmo para o `sdd-quick`. |
 | `model_profile` | `equilibrado` | `economico`, `equilibrado` ou `maximo` (ver `guidelines/model-selection.md`). |
 | `models` | `{}` | Override por fase por cima do perfil, ex.: `{"delivery": "opus"}`. |
+| `model_enforce` | `block` | Com feature ativa e a sessão num modelo diferente do da fase, o hook nega ao agente principal mexer em código: o trabalho só anda num subagente com o modelo certo. `warn` só avisa; `off` desliga. |
 | `max_parallel` | `null` | Limite de features ativas ao mesmo tempo (uma por worktree). |
 | `living_docs` | `null` | Pasta da spec viva (ex.: `docs/features`), atualizada no aceite. |
 | `gates_dir` | `.sdd/gates` | Onde ficam os gates do projeto. |
