@@ -33,6 +33,10 @@ iguais (a CI confere), e cada versão publicada ganha uma tag `vX.Y.Z`.
   isso e avisa quando a fase rodou num modelo diferente do planejado.
 
 ### Corrigido
+- **Consumo de subagente caía na fase errada.** O `usage.py` agora atribui cada turno à fase em
+  vigor na hora em que ele rodou; antes o Haiku do backlog/analyze aparecia sob delivery.
+- **Trava presa na `main`.** `lock acquire` estando numa branch protegida exige `--branch`; antes
+  a trava ficava na `main` e o guard negava tudo na branch da feature criada depois.
 - **Troca de modelo por fase agora é garantida, não só pedida.** Novo hook `sdd-model.py`
   (`model_enforce: "block"`, padrão): com feature ativa e a sessão num modelo diferente do da
   fase, o agente principal não edita/lê código nem abre subagente no modelo errado; o trabalho

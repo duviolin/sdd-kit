@@ -276,6 +276,13 @@ def cmd_lock(root, args):
         if not branch or branch == "HEAD":
             print("erro: sem branch — informe --branch", file=sys.stderr)
             return 2
+        if not args.branch and branch in (L.load_config(root).get("protected_branches") or []):
+            # no teste real a trava ficou na main e a branch da feature foi criada depois: o
+            # guard passou a negar tudo na branch nova ("não há feature ativa")
+            print(f"erro: você está na '{branch}'. Informe a branch da feature: lock acquire "
+                  f"{feature} --branch feat/{feature} (crie a branch antes ou logo depois).",
+                  file=sys.stderr)
+            return 2
         mine = L.read_json(path)
         if isinstance(mine, dict) and not L.is_expired(mine) and not args.force \
                 and not L._same_path(mine.get("worktree", ""), root):

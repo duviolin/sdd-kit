@@ -113,3 +113,20 @@ def test_inclui_subagentes_e_skill_com_prefixo_do_plugin(tmp_path):
     assert fx["turns"] == 2
     assert fx["by_phase"]["quick"]["turns"] == 2
     assert "claude-opus-5" in fx["by_model"]
+
+
+def test_subagente_cai_na_fase_da_hora_em_que_rodou(tmp_path):
+    # no teste real o haiku do backlog/analyze (subagente) aparecia sob delivery
+    tdir = tmp_path / "t"
+    (tdir / "s1" / "subagents").mkdir(parents=True)
+    u = {"input_tokens": 10, "output_tokens": 5}
+    write_jsonl(tdir / "s1.jsonl", [
+        skill_call("s1", "sdd-kit:sdd-analyze", "2026-12-01T10:00:00Z"),
+        turn("a", "s1", "feat/x", "claude-sonnet-5", "2026-12-01T10:00:01Z", u),
+        skill_call("s1", "sdd-kit:sdd-delivery", "2026-12-01T11:00:00Z"),
+        turn("b", "s1", "feat/x", "claude-sonnet-5", "2026-12-01T11:00:01Z", u)])
+    write_jsonl(tdir / "s1" / "subagents" / "agent-1.jsonl",
+                [turn("c", "s1", "feat/x", "claude-haiku-5", "2026-12-01T10:00:30Z", u)])
+    fx = run_usage(tdir, tmp_path)["branches"]["feat/x"]["by_phase"]
+    assert "claude-haiku-5" in fx["analyze"]["models"]
+    assert "claude-haiku-5" not in fx["delivery"]["models"]

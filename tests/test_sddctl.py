@@ -99,3 +99,12 @@ def test_compact_state_move_o_historico(git_repo):
     # rodar de novo não duplica
     ctl(git_repo, "compact-state")
     assert (git_repo / "specs" / "HISTORY.md").read_text().count("iniciado") == 1
+
+
+def test_trava_na_main_sem_branch_explicita_e_recusada(git_repo):
+    ctl = [sys.executable, str(SCRIPTS / "sddctl.py"), "--project-dir", str(git_repo)]
+    p = subprocess.run(ctl + ["lock", "acquire", "005-x"], capture_output=True, text=True)
+    assert p.returncode == 2 and "--branch" in p.stderr
+    p = subprocess.run(ctl + ["lock", "acquire", "005-x", "--branch", "feat/005-x"],
+                       capture_output=True, text=True)
+    assert p.returncode == 0

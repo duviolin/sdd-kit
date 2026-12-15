@@ -53,4 +53,8 @@ sessão mantém o modelo dela, por isso a delegação.)
 
 ## Estado (lock)
 
+- Se a feature ainda não tem trava: criar a branch de trabalho e travar **com a branch explícita**
+  (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py lock acquire <feature> --branch <branch> --phase sdd-design`).
+  Travar estando na `main` sem `--branch` é recusado.
+
 - Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **esta worktree** já estiver presa a outra feature, parar e avisar (features em paralelo rodam cada uma na sua worktree). Ao iniciar/fechar esta etapa, atualizar a trava (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py lock update <feature> --phase <etapa> [--task ...]`) e a linha da feature no `state.md`, e registrar o evento em `specs/HISTORY.md` com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py log <feature> <etapa> <evento>` (nunca no `state.md`).
