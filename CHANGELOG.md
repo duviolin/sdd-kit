@@ -39,6 +39,10 @@ iguais (a CI confere), e cada versão publicada ganha uma tag `vX.Y.Z`.
   toda skill (menos `sdd-state`) compara o modelo da fase com o da sessão e, se forem diferentes,
   delega o trabalho a um subagente com o modelo certo. `sddctl.py model` passa a imprimir só
   `<modelo> (<origem>)`. Documentação corrigida no README, na landing e em `model-selection.md`.
+- **Relatório de subagente contava como mensagem do humano.** Subagentes em segundo plano entregam
+  o resultado pelo mesmo canal do prompt; o `sdd-prompt` agora ignora esses textos, então um
+  relatório com "pode mergear" não libera mais o `merge_guard`. O painel também passou a mostrar o
+  subagente rodando até o relatório chegar.
 
 ## [2.0.0] — 2026-12-15
 
