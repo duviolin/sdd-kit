@@ -1,9 +1,17 @@
 # sdd-kit — fluxo SDD portátil para o Claude Code
 
+[![CI](https://github.com/duviolin/sdd-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/duviolin/sdd-kit/actions/workflows/ci.yml)
+[![versão](https://img.shields.io/github/v/tag/duviolin/sdd-kit?label=vers%C3%A3o&sort=semver)](CHANGELOG.md)
+[![licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+
 Conjunto de **10 skills** (`sdd-*`) + **templates** + **guidelines** + **hook de trava** que
 padronizam Spec-Driven Development em **qualquer projeto**, com auditoria persistida no próprio repo.
 
 Documentação visual: **[docs/index.html](docs/index.html)** (abra no navegador).
+
+**Quer ver o resultado antes de instalar?** O [`examples/todo-api`](examples/todo-api) traz uma
+API de tarefas pequena com a trilha inteira de uma feature: pedido em EARS, design, tasks com o
+teste vermelho e o verde colados, e o veredito do aceite contra o diff.
 
 ## Instalar (plugin do Claude Code)
 
@@ -51,6 +59,9 @@ sdd-kit/
 │   ├── report/             # usage.py (agregador de tokens/tempo/custo) + pricing.json (editável)
 │   └── hooks/              # sdd-lock.py — o script da trava
 ├── docs/index.html         # documentação visual
+├── examples/todo-api/      # projeto de exemplo com a spec 001 completa
+├── tests/                  # testes do kit (pytest) — rodam na CI a cada PR
+├── CHANGELOG.md            # histórico de versões (semver)
 └── install.sh              # helper de teste local + validação
 ```
 
@@ -95,3 +106,14 @@ python3 ${CLAUDE_PLUGIN_ROOT}/sdd/report/usage.py --project-dir . [--branch feat
 ```
 
 Cada feature gera uma trilha versionada em `specs/<NNN>-<slug>/` no projeto-alvo.
+
+## Desenvolvimento
+
+```bash
+python3 -m pytest -q tests                      # hooks, scripts e estrutura do plugin
+(cd examples/todo-api && python3 -m pytest -q)  # o exemplo
+claude plugin validate .
+```
+
+A CI roda tudo isso a cada PR. Mudanças por versão em [CHANGELOG.md](CHANGELOG.md); como
+contribuir em [CONTRIBUTING.md](CONTRIBUTING.md).
