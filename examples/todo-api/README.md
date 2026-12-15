@@ -13,8 +13,14 @@ tarefas em Python puro e a trilha inteira de uma feature, do pedido ao veredito.
 6. [`acceptance.md`](specs/001-criar-e-listar-tarefas/acceptance.md) — o veredito contra o diff.
 7. [`state.md`](state.md) — onde o trabalho está agora (curto); o passado fica em
    [`specs/HISTORY.md`](specs/HISTORY.md).
-8. [`.sdd/config.json`](.sdd/config.json) — este projeto liga "use o kit" (`require_sdd`) e
-   "merge só com palavra do humano" (`merge_guard`).
+8. [`.sdd/config.json`](.sdd/config.json) — este projeto liga "use o kit" (`require_sdd`),
+   "merge só com palavra do humano" (`merge_guard`) e a spec viva (`living_docs`).
+9. [`specs/002-rota-com-barra-final/quick.md`](specs/002-rota-com-barra-final/quick.md) — um bug
+   pelo **modo leve**: um parágrafo, vermelho, correção, verde e o gate de segurança.
+10. [`.sdd/gates/seguranca.md`](.sdd/gates/seguranca.md) — um gate do projeto (extensão sem
+    editar o kit).
+11. [`docs/features/tarefas.md`](docs/features/tarefas.md) — a spec viva: como a capacidade
+    funciona hoje, atualizada a cada aceite.
 
 ## Rodar
 

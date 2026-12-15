@@ -13,6 +13,12 @@ description: >-
 
 Transforma demanda (história, descrição, ticket, bug, código) em `specs/<NNN>-<slug>/requirements.md`.
 
+## Triagem (antes de tudo)
+
+Se o pedido for **bug ou ajuste pequeno** — até 2 arquivos de código, sem mudar contrato
+público nem criar regra de negócio, provável com um teste — usar o **`sdd-quick`** em vez
+deste fluxo e dizer isso em uma frase. Na dúvida, seguir aqui (fluxo completo).
+
 ## Passos
 
 1. Ler `constitution.md` (princípios que a feature herda) e `architecture.md` se existirem. Se o
@@ -46,4 +52,11 @@ Transforma demanda (história, descrição, ticket, bug, código) em `specs/<NNN
 
 ## Estado (lock)
 
-- Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **outra** feature estiver `in_progress`, parar e avisar. Ao iniciar/fechar esta etapa, atualizar o bloco LOCK do `state.md` e registrar o evento em `specs/HISTORY.md` com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py log <feature> <etapa> <evento>` (nunca no `state.md`).
+- Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **esta worktree** já estiver presa a outra feature, parar e avisar (features em paralelo rodam cada uma na sua worktree). Ao iniciar/fechar esta etapa, atualizar a trava (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py lock update <feature> --phase <etapa> [--task ...]`) e a linha da feature no `state.md`, e registrar o evento em `specs/HISTORY.md` com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py log <feature> <etapa> <evento>` (nunca no `state.md`).
+
+## Modelo da fase
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model requirements`. Se a saída disser `delegate`, o usuário escolheu outro modelo
+para esta fase (perfil ou override em `.sdd/config.json`): fazer o trabalho da fase num subagente
+(ferramenta Agent) com o modelo indicado, passando este arquivo e os caminhos dos artefatos, e
+revisar o resultado antes de mostrar ao humano. Se disser `inline`, seguir normalmente.

@@ -14,6 +14,7 @@ class App:
         self.tasks = TaskList()
 
     def handle(self, method, path, raw_body):
+        path = path.split("?", 1)[0].rstrip("/") or "/"
         if path != "/tasks":
             return 404, {"error": "not_found"}
         if method == "GET":

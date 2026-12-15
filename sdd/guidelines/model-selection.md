@@ -50,14 +50,53 @@ Como isso se comporta:
 - **Não pergunta**: a troca é silenciosa a cada turno em que a skill roda. Você "consente" ao manter
   o campo `model:`; não existe um "perguntar antes" nativo.
 
-Overrides manuais quando quiser fugir do default:
+## Perfis e ajuste por fase (v2.0)
+
+O padrão do kit é o perfil **equilibrado** — a tabela acima, o melhor custo-benefício que a gente
+recomenda. Quem quiser gastar menos ou mais escolhe outro perfil, e pode ainda trocar fases
+específicas por cima do perfil. Tudo fica em `.sdd/config.json` do projeto:
+
+```json
+{ "model_profile": "economico", "models": { "design": "opus" } }
+```
+
+| Fase | economico | **equilibrado** (padrão) | maximo |
+|------|-----------|--------------------------|--------|
+| constitution, discovery, requirements, design, acceptance | Sonnet | **Opus** | Opus |
+| backlog, analyze | Haiku | **Sonnet** | Opus |
+| delivery, quick | Sonnet | **Sonnet** | Opus |
+| report | Haiku | **Sonnet** | Sonnet |
+| state | Haiku | **Haiku** | Haiku |
+| **Custo relativo (estimativa)** | **~55%** | **100%** | **~145%** |
+
+Como chegamos no custo relativo: preço por token da tabela `sdd/report/pricing.json` (Opus ≈ 2,5×
+o Sonnet 5 e 5× o Haiku) e uma feature típica com ~45% dos tokens nas fases de decisão, ~50% na
+execução e ~5% no estado. É **estimativa**: o seu número real sai do `sdd-report`, que agora
+mostra também o perfil ativo.
+
+**Onde ajustar:**
+
+- **Na primeira configuração:** o `sdd-constitution` pergunta o perfil (sugere o equilibrado).
+- **Por linguagem natural, a qualquer momento:** "usa o perfil econômico", "põe opus no delivery",
+  "volta o delivery pro padrão" — o `sdd-state` grava no `.sdd/config.json`.
+- **À mão:** `sddctl.py set model_profile economico`, `sddctl.py set models.delivery opus`,
+  `sddctl.py set models.delivery --unset`, e `sddctl.py models` para ver o que vale em cada fase.
+
+**Como o kit aplica:** o `model:` do frontmatter continua sendo o do perfil equilibrado. Quando o
+modelo configurado para a fase é outro, a skill roda o trabalho da fase num **subagente** com o
+modelo escolhido (`sddctl.py model <fase>` responde `delegate`) e revisa o resultado. A conversa
+curta de orquestração ainda acontece no modelo do frontmatter; o grosso do trabalho, no escolhido.
+
+## Overrides pontuais
+
+Overrides manuais quando quiser fugir do default só uma vez:
 
 - `/model` (ou o seletor do app) antes de disparar a skill sobrepõe pontualmente.
 - `sdd-discovery`: em repo grande/desconhecido vale Opus; em repo pequeno/familiar, Sonnet basta.
 - `sdd-delivery`: se o Sonnet está patinando numa task difícil, suba pra Opus só naquela task.
 
-Para **desligar** a troca automática de uma fase: troque o valor de `model:` para `inherit`
-(mantém o modelo da sessão) ou remova a linha do frontmatter daquela skill.
+Para **fixar** uma fase num modelo, use o override em `.sdd/config.json` (acima) em vez de editar
+o plugin: os arquivos do plugin são substituídos a cada atualização.
 
 ## E se você não tiver o modelo?
 

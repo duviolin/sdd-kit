@@ -12,6 +12,8 @@ sdd-discovery           (opcional, 1x por projeto / quando muda de forma relevan
         │
         ▼
 sdd-requirements ─► [APROVAÇÃO HUMANA] ─► sdd-design ─► sdd-backlog ─► sdd-analyze ─► sdd-delivery ─► sdd-acceptance
+
+sdd-quick  (bug / ajuste pequeno: problema → vermelho → correção → verde → gates → quick.md)
 ```
 
 - **sdd-constitution** → `constitution.md` (princípios inegociáveis, nível projeto).
@@ -22,7 +24,10 @@ sdd-requirements ─► [APROVAÇÃO HUMANA] ─► sdd-design ─► sdd-backlo
 - **sdd-analyze** → gate de consistência (requirements ↔ design ↔ tasks). Não escreve artefato; bloqueia se algo não bater.
 - **sdd-delivery** → executa **uma task por vez**, só fecha com **evidência objetiva** (red-first).
 - **sdd-acceptance** → valida a entrega contra o diff da branch → `specs/<NNN>-<slug>/acceptance.md`.
-- **sdd-state** (transversal) → mantém `state.md` + `.sdd/lock`: uma feature ativa por vez, retomada segura.
+- **sdd-quick** → modo leve para bug e ajuste pequeno → `specs/<NNN>-<slug>/quick.md`. Escala para
+  `sdd-requirements` se a mudança crescer.
+- **sdd-state** (transversal) → mantém as travas, o `state.md` e o `specs/HISTORY.md`: uma feature
+  por worktree, várias em paralelo, retomada segura. Também troca o perfil de modelo.
 
 ## Convenção de artefatos (no projeto-alvo)
 
@@ -32,7 +37,8 @@ sdd-requirements ─► [APROVAÇÃO HUMANA] ─► sdd-design ─► sdd-backlo
 ├── architecture.md                 # visão técnica real (único por projeto)
 ├── state.md                        # o que está rodando AGORA: trava + fila (curto)
 ├── .sdd/config.json                # opções do projeto (versionado; `sddctl.py init` cria)
-├── .sdd/lock                       # trava (feature/branch/dono/ts) — local, no .gitignore
+├── .sdd/gates/*.md                 # checklists extras do projeto (opcional)
+├── docs/features/*.md              # spec viva (opcional, living_docs)
 └── specs/
     ├── HISTORY.md                  # histórico append-only (sddctl.py log)
     └── <NNN>-<slug>/
@@ -59,11 +65,15 @@ sdd-requirements ─► [APROVAÇÃO HUMANA] ─► sdd-design ─► sdd-backlo
 
 - `state.md` (raiz) é a fonte única de "o que está rodando / onde paramos" e fica **curto** (trava,
   em execução, fila). O histórico vai para `specs/HISTORY.md`, que nenhuma skill precisa ler para
-  agir. `.sdd/lock` guarda a trava (feature, branch, dono, timestamp). Gerenciados por `sdd-state`.
+  agir. Gerenciados por `sdd-state`.
+- **Travas por feature (v2.0):** uma por feature (branch, worktree, dono, etapa, task, timestamp),
+  no diretório comum do git (`.git/sdd-locks/`), compartilhado por todas as worktrees do clone e
+  nunca versionado. Assim várias features andam **em paralelo, uma por worktree**
+  (`sddctl.py worktree`). O `.sdd/lock` da v1 continua sendo respeitado.
   Projeto antigo com histórico dentro do `state.md`: `sddctl.py compact-state` migra.
 - O script `sdd/hooks/sdd-lock.py` (PreToolUse) **bloqueia Edit/Write e Bash que grava**
-  (`git commit/push/merge`, `sed -i`, `>`, `tee`, `rm`, `mv`, `cp`…) quando o lock pertence a
-  outra branch — evita duas janelas se sobrescreverem. É **advisory reforçada**, não mutex de SO:
+  (`git commit/push/merge`, `sed -i`, `>`, `tee`, `rm`, `mv`, `cp`…) quando a worktree está presa
+  a uma feature e a branch atual não é a dela — evita duas janelas se sobrescreverem. É **advisory reforçada**, não mutex de SO:
   edições a `state.md`/`.sdd` e `git checkout/switch` seguem liberados, lock > 8h é tratado como
   expirado, e um script arbitrário (`python x.py`) não é detectado.
 - **Registro automático:** o plugin declara os hooks em `hooks/hooks.json`; eles passam a valer
@@ -72,7 +82,7 @@ sdd-requirements ─► [APROVAÇÃO HUMANA] ─► sdd-design ─► sdd-backlo
 ## Configuração do projeto (`.sdd/config.json`)
 
 Tudo é opcional; sem o arquivo, o kit se comporta como antes. `sddctl.py init` cria com os padrões
-e põe `.sdd/lock` e `.sdd/merge-approval` no `.gitignore`.
+e põe os arquivos locais do kit (`.sdd/lock`, `.sdd/merge-approval`, `.sdd/events.jsonl`…) no `.gitignore`.
 
 | Chave | Padrão | O que faz |
 |-------|--------|-----------|
@@ -83,6 +93,21 @@ e põe `.sdd/lock` e `.sdd/merge-approval` no `.gitignore`.
 | `merge_approval_minutes` | `30` | Quanto tempo a palavra vale. |
 | `protected_branches` | `main`, `master` | Branches onde merge/push exige a palavra. |
 | `numbering` | `seq` | `seq` = `001-slug` sem colisão entre branches; `date` = `20261215-slug`. |
+| `autonomy` | `task` | Fluxo completo para a cada `task`, no fim da `phase` de delivery ou só no `acceptance`. |
+| `quick_autonomy` | `acceptance` | Mesmo para o `sdd-quick`. |
+| `model_profile` | `equilibrado` | `economico`, `equilibrado` ou `maximo` (ver `guidelines/model-selection.md`). |
+| `models` | `{}` | Override por fase por cima do perfil, ex.: `{"delivery": "opus"}`. |
+| `max_parallel` | `null` | Limite de features ativas ao mesmo tempo (uma por worktree). |
+| `living_docs` | `null` | Pasta da spec viva (ex.: `docs/features`), atualizada no aceite. |
+| `gates_dir` | `.sdd/gates` | Onde ficam os gates do projeto. |
+
+### Gates e guidelines do projeto (extensões)
+
+- **Gates:** cada `.sdd/gates/<nome>.md` é um checklist com frontmatter `phases: [design,
+  delivery, acceptance, quick]` e `blocking: true|false` (modelo em `templates/gate.md`).
+  `sddctl.py gates <fase>` lista os que valem; as skills aplicam e registram a evidência.
+- **Guidelines:** `.sdd/guidelines/<nome>.md` do projeto substitui a guideline do kit de mesmo
+  nome e soma às demais.
 
 Como a palavra do humano é verificada: o hook `sdd-prompt.py` (UserPromptSubmit) lê o que a
 pessoa digitou e grava `.sdd/merge-approval`; o `sdd-guard` bloqueia o modelo de escrever esse
@@ -97,6 +122,14 @@ $CTL config [chave]                       # config efetiva
 $CTL next-id "<título>" [--fetch]         # próximo id livre em todas as branches
 $CTL log <feature> <etapa> <evento...>    # 1 linha em specs/HISTORY.md
 $CTL compact-state                        # migra o histórico antigo do state.md
+$CTL set model_profile economico          # grava no .sdd/config.json (set models.delivery opus)
+$CTL models                               # perfil ativo + modelo efetivo por fase
+$CTL model <fase>                         # "<modelo> inline|delegate" (as skills usam)
+$CTL autonomy [quick]                     # task | phase | acceptance
+$CTL lock acquire|update|release <feature> [--branch b --phase p --task t --next n]
+$CTL status [--json]                      # features ativas em todas as worktrees
+$CTL worktree <feature> --branch feat/x   # nova worktree para trabalhar em paralelo
+$CTL gates <fase> [--json]                # gates do projeto que valem na fase
 ```
 
 ## Assets deste pacote

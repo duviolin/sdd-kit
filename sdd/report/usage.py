@@ -34,6 +34,7 @@ PHASE_OF_SKILL = {
     "sdd-acceptance": "acceptance",
     "sdd-state": "state",
     "sdd-report": "report",
+    "sdd-quick": "quick",
 }
 IDLE_GAP_CAP = 300  # s: intervalos maiores entre turnos contam como "ocioso" (não somam no tempo ativo)
 
@@ -150,7 +151,8 @@ def main():
     pricing_path = args.pricing or os.path.join(os.path.dirname(os.path.abspath(__file__)), "pricing.json")
     pricing = load_pricing(pricing_path)
 
-    files = sorted(glob.glob(os.path.join(tdir, "*.jsonl")))
+    # inclui transcripts de subagentes (subpastas), que é onde roda uma fase delegada
+    files = sorted(glob.glob(os.path.join(tdir, "**", "*.jsonl"), recursive=True))
 
     # acumuladores por branch
     def blank_branch():
@@ -183,6 +185,7 @@ def main():
             for b in content:
                 if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "Skill":
                     sk = (b.get("input") or {}).get("skill")
+                    sk = sk.split(":")[-1] if isinstance(sk, str) else sk  # "sdd-kit:sdd-design"
                     if sk in PHASE_OF_SKILL:
                         session_phase[sid] = PHASE_OF_SKILL[sk]
 

@@ -97,3 +97,17 @@ def test_sem_transcripts_avisa(tmp_path):
     assert out["meta"]["transcript_files"] == 0
     assert "warning" in out["meta"]
     assert out["totals"]["turns"] == 0
+
+
+def test_inclui_subagentes_e_skill_com_prefixo_do_plugin(tmp_path):
+    tdir = tmp_path / "t"
+    (tdir / "s1" / "subagents").mkdir(parents=True)
+    u = {"input_tokens": 10, "output_tokens": 5}
+    write_jsonl(tdir / "s1.jsonl", [skill_call("s1", "sdd-kit:sdd-quick", "2026-12-01T10:00:00Z"),
+                                     turn("a", "s1", "fix/x", "claude-sonnet-5", "2026-12-01T10:00:01Z", u)])
+    write_jsonl(tdir / "s1" / "subagents" / "agent-1.jsonl",
+                [turn("b", "s1", "fix/x", "claude-opus-5", "2026-12-01T10:00:05Z", u)])
+    fx = run_usage(tdir, tmp_path)["branches"]["fix/x"]
+    assert fx["turns"] == 2
+    assert fx["by_phase"]["quick"]["turns"] == 2
+    assert "claude-opus-5" in fx["by_model"]

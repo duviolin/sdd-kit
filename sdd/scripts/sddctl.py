@@ -7,9 +7,20 @@ histórico, enxugar o state.md e ler a configuração do projeto. Só biblioteca
 Uso (a partir da raiz do projeto-alvo):
   python3 sddctl.py init                          # cria .sdd/config.json e ajusta .gitignore
   python3 sddctl.py config [chave]                # mostra a config efetiva (padrões + projeto)
+  python3 sddctl.py set <chave> <valor>           # ex.: set model_profile economico
+  python3 sddctl.py set models.delivery opus      # override de uma fase (--unset remove)
+  python3 sddctl.py models                        # perfil ativo + modelo efetivo por fase
   python3 sddctl.py next-id <slug> [--fetch]      # próximo id livre: 067-slug ou 20261215-slug
   python3 sddctl.py log <feature> <etapa> <evento...>   # acrescenta 1 linha em specs/HISTORY.md
   python3 sddctl.py compact-state                 # move o histórico do state.md p/ specs/HISTORY.md
+  python3 sddctl.py lock acquire <feature> [--branch b] [--owner o] [--phase p]
+  python3 sddctl.py lock update <feature> [--phase p] [--task "T2 de 5"] [--next "..."]
+  python3 sddctl.py lock release <feature>
+  python3 sddctl.py status [--json]               # features ativas em TODAS as worktrees
+  python3 sddctl.py worktree <feature> --branch feat/x [--base main]   # worktree paralela
+  python3 sddctl.py model <fase>                  # modelo efetivo da fase: "<modelo> inline|delegate"
+  python3 sddctl.py autonomy [quick]              # task | phase | acceptance
+  python3 sddctl.py gates <fase>                  # gates do projeto que valem nesta fase
 """
 import argparse
 import datetime as dt
@@ -24,7 +35,7 @@ import _sddlib as L  # noqa: E402
 
 KIT = os.path.abspath(os.path.join(HERE, ".."))
 HISTORY_REL = os.path.join("specs", "HISTORY.md")
-GITIGNORE_LINES = [".sdd/lock", ".sdd/merge-approval"]
+GITIGNORE_LINES = [".sdd/lock", ".sdd/locks/", ".sdd/merge-approval", ".sdd/events.jsonl"]
 ID_RE = re.compile(r"^(\d{3,})-")
 
 
@@ -65,6 +76,58 @@ def cmd_config(root, args):
         print(json.dumps(val, ensure_ascii=False))
     else:
         print(json.dumps(cfg, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _parse_value(raw):
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return raw  # texto puro: "economico", "opus"…
+
+
+def cmd_set(root, args):
+    """Grava uma chave em .sdd/config.json (cria o arquivo se faltar). Aceita chave.aninhada."""
+    path = os.path.join(root, L.CONFIG_REL)
+    data = L.read_json(path)
+    if not isinstance(data, dict):
+        data = {}
+    keys = args.key.split(".")
+    if keys[0] not in L.DEFAULT_CONFIG:
+        print(f"erro: chave desconhecida '{keys[0]}'. Válidas: {', '.join(L.DEFAULT_CONFIG)}",
+              file=sys.stderr)
+        return 2
+    value = None if args.unset else _parse_value(args.value)
+    if keys[0] == "model_profile" and value not in L.MODEL_PROFILES:
+        print(f"erro: perfil '{value}' não existe. Use: {', '.join(L.MODEL_PROFILES)}", file=sys.stderr)
+        return 2
+    if keys[0] == "models" and len(keys) == 2:
+        if keys[1] not in L.MODEL_PROFILES[L.DEFAULT_PROFILE]:
+            print(f"erro: fase '{keys[1]}' não existe.", file=sys.stderr)
+            return 2
+    node = data
+    for k in keys[:-1]:
+        node = node.setdefault(k, {})
+    if args.unset:
+        node.pop(keys[-1], None)
+    else:
+        node[keys[-1]] = value
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    print(f"{args.key} = {json.dumps(None if args.unset else value, ensure_ascii=False)}")
+    return 0
+
+
+def cmd_models(root, args):
+    """Tabela: fase → modelo efetivo, de onde veio, e o perfil ativo."""
+    cfg = L.load_config(root)
+    profile = cfg.get("model_profile") or L.DEFAULT_PROFILE
+    print(f"perfil: {profile}  (opções: {', '.join(L.MODEL_PROFILES)})")
+    for phase in L.MODEL_PROFILES[L.DEFAULT_PROFILE]:
+        model, origin = L.effective_model(cfg, phase)
+        print(f"  {phase:<13} {model:<7} {origin}")
     return 0
 
 
@@ -181,6 +244,195 @@ def cmd_compact_state(root, args):
     return 0
 
 
+# ---------------------------------------------------------------- travas (v2) ----------------
+
+def _lock_path(root, feature):
+    return os.path.join(L.locks_dir(root), f"{slugify(feature) if '/' in feature else feature}.json")
+
+
+def _write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+def _public(lk):
+    return {k: v for k, v in lk.items() if not k.startswith("_")}
+
+
+def cmd_lock(root, args):
+    import time
+    feature = args.feature
+    others = [lk for lk in L.all_locks(root) if lk.get("feature") != feature and not L.is_expired(lk)]
+    path = _lock_path(root, feature)
+
+    if args.action == "acquire":
+        branch = args.branch or L.current_branch(root)
+        if not branch or branch == "HEAD":
+            print("erro: sem branch — informe --branch", file=sys.stderr)
+            return 2
+        mine = L.read_json(path)
+        if isinstance(mine, dict) and not L.is_expired(mine) and not args.force \
+                and not L._same_path(mine.get("worktree", ""), root):
+            print(f"erro: '{feature}' já está em execução na worktree {mine.get('worktree')} "
+                  f"(dono {mine.get('owner')}). Use --force só se tiver certeza.", file=sys.stderr)
+            return 3
+        for lk in others:
+            if lk.get("branch") == branch:
+                print(f"erro: a branch '{branch}' já pertence à feature '{lk.get('feature')}'.",
+                      file=sys.stderr)
+                return 3
+            if L._same_path(lk.get("worktree") or root, root) and not args.force:
+                print(f"erro: esta worktree já está com a feature '{lk.get('feature')}'. Para "
+                      f"trabalhar em paralelo, abra outra worktree: sddctl.py worktree {feature} "
+                      f"--branch {branch}", file=sys.stderr)
+                return 3
+        cfg = L.load_config(root)
+        limit = cfg.get("max_parallel")
+        if limit and len(others) >= int(limit) and not args.force:
+            print(f"erro: limite de {limit} feature(s) em paralelo atingido (max_parallel).",
+                  file=sys.stderr)
+            return 3
+        lk = {"feature": feature, "branch": branch, "owner": args.owner or os.environ.get("USER", "?"),
+              "worktree": root, "phase": args.phase or "", "task": "", "next": "",
+              "ts": time.time(), "started": now()}
+        if isinstance(mine, dict):
+            lk["started"] = mine.get("started", lk["started"])
+        _write_json(path, lk)
+        print(json.dumps(_public(lk), ensure_ascii=False))
+        return 0
+
+    if args.action == "update":
+        lk = L.read_json(path)
+        if not isinstance(lk, dict):
+            print(f"erro: '{feature}' não tem trava (use lock acquire)", file=sys.stderr)
+            return 2
+        for key in ("phase", "task", "next"):
+            val = getattr(args, key)
+            if val is not None:
+                lk[key] = val
+        lk["ts"] = time.time()
+        _write_json(path, lk)
+        print(json.dumps(_public(lk), ensure_ascii=False))
+        return 0
+
+    # release
+    removed = False
+    if os.path.exists(path):
+        os.remove(path)
+        removed = True
+    legacy = os.path.join(root, ".sdd", "lock")
+    lg = L.read_json(legacy)
+    if isinstance(lg, dict) and lg.get("feature") == feature:
+        os.remove(legacy)
+        removed = True
+    print("liberada" if removed else "nada a liberar")
+    return 0
+
+
+def cmd_status(root, args):
+    locks = [dict(_public(lk), expired=L.is_expired(lk), legacy=bool(lk.get("_legacy")))
+             for lk in L.all_locks(root)]
+    if args.json:
+        print(json.dumps(locks, ensure_ascii=False, indent=2))
+        return 0
+    if not locks:
+        print("nenhuma feature em execução")
+        return 0
+    for lk in locks:
+        flag = " (EXPIRADA)" if lk["expired"] else ""
+        print(f"- {lk.get('feature')}{flag}: etapa {lk.get('phase') or '—'}, "
+              f"task {lk.get('task') or '—'}, branch {lk.get('branch')}, "
+              f"worktree {lk.get('worktree')}, dono {lk.get('owner')}"
+              + (f" — próxima: {lk['next']}" if lk.get("next") else ""))
+    return 0
+
+
+def cmd_worktree(root, args):
+    top = L.git(root, "rev-parse", "--show-toplevel") or root
+    path = args.path or os.path.join(os.path.dirname(top), f"{os.path.basename(top)}-{args.feature}")
+    base = args.base or "HEAD"
+    exists = L.git(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{args.branch}")
+    cmd = ["worktree", "add", path] + ([args.branch] if exists else ["-b", args.branch, base])
+    import subprocess
+    p = subprocess.run(["git", "-C", root, *cmd], capture_output=True, text=True)
+    if p.returncode != 0:
+        print(p.stderr.strip(), file=sys.stderr)
+        return p.returncode
+    print(path)
+    return 0
+
+
+PHASES = ("constitution", "discovery", "requirements", "design", "backlog", "analyze",
+          "delivery", "acceptance", "state", "report", "quick")
+
+
+def _phase(name):
+    return name.removeprefix("sdd-")
+
+
+def cmd_model(root, args):
+    """Imprime `<modelo> <inline|delegate> (<origem>)`.
+
+    inline   = o modelo efetivo é o mesmo do frontmatter (perfil equilibrado): a skill segue normal.
+    delegate = o usuário escolheu outro modelo: a skill roda a fase num subagente com ele.
+    """
+    phase = _phase(args.phase)
+    model, origin = L.effective_model(L.load_config(root), phase)
+    default = L.MODEL_PROFILES[L.DEFAULT_PROFILE].get(phase, "inherit")
+    mode = "inline" if model == default else "delegate"
+    print(f"{model} {mode} ({origin})")
+    return 0
+
+
+def cmd_autonomy(root, args):
+    cfg = L.load_config(root)
+    val = cfg.get("quick_autonomy") if args.mode == "quick" else cfg.get("autonomy")
+    print(val)
+    return 0
+
+
+def _gate_meta(path):
+    text = open(path, encoding="utf-8").read()
+    meta = {"phases": [], "blocking": True, "name": os.path.splitext(os.path.basename(path))[0]}
+    m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
+    if m:
+        for line in m.group(1).splitlines():
+            key, _, val = line.partition(":")
+            key, val = key.strip(), val.strip()
+            if key == "phases":
+                meta["phases"] = [x.strip().strip("'\"") for x in val.strip("[]").split(",") if x.strip()]
+            elif key == "blocking":
+                meta["blocking"] = val.lower() not in ("false", "no", "não", "nao")
+            elif key == "name" and val:
+                meta["name"] = val.strip("'\"")
+    return meta
+
+
+def cmd_gates(root, args):
+    gdir = os.path.join(root, L.load_config(root).get("gates_dir") or ".sdd/gates")
+    phase = _phase(args.phase)
+    found = []
+    if os.path.isdir(gdir):
+        for name in sorted(os.listdir(gdir)):
+            if name.endswith(".md"):
+                path = os.path.join(gdir, name)
+                meta = _gate_meta(path)
+                if not meta["phases"] or phase in meta["phases"] or "all" in meta["phases"]:
+                    found.append({"name": meta["name"], "path": L.rel(root, path),
+                                  "blocking": meta["blocking"]})
+    if args.json:
+        print(json.dumps(found, ensure_ascii=False, indent=2))
+    elif not found:
+        print("nenhum gate do projeto para esta fase")
+    else:
+        for g in found:
+            print(f"{g['path']}\t{g['name']}\t{'bloqueante' if g['blocking'] else 'aviso'}")
+    return 0
+
+
 # ---------------------------------------------------------------- main -----------------------
 
 def main(argv=None):
@@ -193,6 +445,12 @@ def main(argv=None):
     p = sub.add_parser("config")
     p.add_argument("key", nargs="?")
     p.set_defaults(fn=cmd_config)
+    p = sub.add_parser("set")
+    p.add_argument("key")
+    p.add_argument("value", nargs="?")
+    p.add_argument("--unset", action="store_true")
+    p.set_defaults(fn=cmd_set)
+    sub.add_parser("models").set_defaults(fn=cmd_models)
     p = sub.add_parser("next-id")
     p.add_argument("slug")
     p.add_argument("--fetch", action="store_true", help="git fetch --all antes de varrer")
@@ -204,6 +462,36 @@ def main(argv=None):
     p.add_argument("--when", default=None)
     p.set_defaults(fn=cmd_log)
     sub.add_parser("compact-state").set_defaults(fn=cmd_compact_state)
+
+    p = sub.add_parser("lock")
+    p.add_argument("action", choices=["acquire", "update", "release"])
+    p.add_argument("feature")
+    p.add_argument("--branch")
+    p.add_argument("--owner")
+    p.add_argument("--phase")
+    p.add_argument("--task")
+    p.add_argument("--next")
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(fn=cmd_lock)
+    p = sub.add_parser("status")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_status)
+    p = sub.add_parser("worktree")
+    p.add_argument("feature")
+    p.add_argument("--branch", required=True)
+    p.add_argument("--base")
+    p.add_argument("--path")
+    p.set_defaults(fn=cmd_worktree)
+    p = sub.add_parser("model")
+    p.add_argument("phase")
+    p.set_defaults(fn=cmd_model)
+    p = sub.add_parser("autonomy")
+    p.add_argument("mode", nargs="?", default="full", choices=["full", "quick"])
+    p.set_defaults(fn=cmd_autonomy)
+    p = sub.add_parser("gates")
+    p.add_argument("phase")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(fn=cmd_gates)
 
     args = ap.parse_args(argv)
     root = os.path.abspath(args.project_dir) if args.project_dir else L.project_root()

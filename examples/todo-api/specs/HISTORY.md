@@ -13,3 +13,5 @@
 | 2026-12-15 11:20 | 001-criar-e-listar-tarefas | sdd-delivery | T2 done (ok humano) |
 | 2026-12-15 11:40 | 001-criar-e-listar-tarefas | sdd-acceptance | aprovado |
 | 2026-12-15 12:00 | 001-criar-e-listar-tarefas | — | liberado |
+| 2026-12-15 12:10 | 002-rota-com-barra-final | sdd-quick | iniciado |
+| 2026-12-15 12:20 | 002-rota-com-barra-final | sdd-quick | pronto (vermelho → verde, gate segurança ok) |

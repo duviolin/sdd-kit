@@ -28,6 +28,15 @@
 
 - <a entrega respeitou os princípios do projeto? alguma violação?>
 
+## Gates do projeto
+
+<Saída de `sddctl.py gates acceptance`. Para cada gate: item → ok / n/a (por quê) / falhou, com evidência.
+Sem gates: "nenhum gate do projeto para esta fase".>
+
+## Spec viva
+
+<Se `living_docs` estiver ligado: qual página de `docs/features/` foi atualizada. Senão: "desligada".>
+
 ## Ressalvas / débito técnico
 
 - <o que ficou de fora, com follow-up>

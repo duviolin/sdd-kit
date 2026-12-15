@@ -23,7 +23,57 @@ DEFAULT_CONFIG = {
     "protected_branches": ["main", "master"],
     # Numeração das specs: "seq" (001, 002… sem colidir entre branches) ou "date" (20261215-slug).
     "numbering": "seq",
+    # --- v2.0 ---
+    # Onde o fluxo completo para: "task" (a cada task, como na v1), "phase" (no fim de cada
+    # fase) ou "acceptance" (só no veredito). A aprovação dos requisitos é sempre obrigatória.
+    "autonomy": "task",
+    # Autonomia do modo leve (sdd-quick): por padrão roda até a prova verde e para no aceite.
+    "quick_autonomy": "acceptance",
+    # Limite de features em paralelo (uma por worktree). null = sem limite.
+    "max_parallel": None,
+    # Modelo por fase: um perfil pronto + override por fase por cima dele.
+    # "equilibrado" (padrão) = o melhor custo-benefício: Opus decide, Sonnet executa, Haiku anota.
+    # Ex.: {"model_profile": "economico", "models": {"design": "opus"}}. Quando o modelo efetivo
+    # difere do frontmatter da skill, a fase roda num subagente com o modelo escolhido.
+    "model_profile": "equilibrado",
+    "models": {},
+    # Spec viva: pasta onde o aceite atualiza a descrição do comportamento atual. null = desligado.
+    "living_docs": None,
+    # Pasta dos gates do projeto (checklists extras por fase).
+    "gates_dir": ".sdd/gates",
 }
+
+
+# Modelo de cada fase por perfil. "equilibrado" é igual ao `model:` do frontmatter das skills.
+MODEL_PROFILES = {
+    "equilibrado": {
+        "constitution": "opus", "discovery": "opus", "requirements": "opus", "design": "opus",
+        "backlog": "sonnet", "analyze": "sonnet", "delivery": "sonnet", "acceptance": "opus",
+        "state": "haiku", "report": "sonnet", "quick": "sonnet",
+    },
+    "economico": {
+        "constitution": "sonnet", "discovery": "sonnet", "requirements": "sonnet", "design": "sonnet",
+        "backlog": "haiku", "analyze": "haiku", "delivery": "sonnet", "acceptance": "sonnet",
+        "state": "haiku", "report": "haiku", "quick": "sonnet",
+    },
+    "maximo": {
+        "constitution": "opus", "discovery": "opus", "requirements": "opus", "design": "opus",
+        "backlog": "opus", "analyze": "opus", "delivery": "opus", "acceptance": "opus",
+        "state": "haiku", "report": "sonnet", "quick": "opus",
+    },
+}
+DEFAULT_PROFILE = "equilibrado"
+
+
+def effective_model(cfg, phase):
+    """(modelo, origem) da fase: override em `models` > perfil > equilibrado."""
+    phase = phase.removeprefix("sdd-")
+    override = (cfg.get("models") or {}).get(phase)
+    if override:
+        return override, "override"
+    profile = cfg.get("model_profile") or DEFAULT_PROFILE
+    table = MODEL_PROFILES.get(profile, MODEL_PROFILES[DEFAULT_PROFILE])
+    return table.get(phase, "inherit"), f"perfil {profile if profile in MODEL_PROFILES else DEFAULT_PROFILE}"
 
 
 def git(root, *args):
@@ -201,14 +251,6 @@ def bash_writes_outside(root, cmd, allowed):
 
 # ---------------------------------------------------------------- trava / merge ---------------
 
-def active_lock_for_branch(root, branch):
-    """Devolve o lock da feature ativa nesta branch, ou None."""
-    lock = read_json(os.path.join(root, ".sdd", "lock"))
-    if isinstance(lock, dict) and branch and lock.get("branch") == branch:
-        return lock
-    return None
-
-
 def merge_commands(cmd, current, protected):
     """Lista os trechos do comando que fazem merge/push em branch protegida."""
     hits = []
@@ -233,3 +275,70 @@ def merge_commands(cmd, current, protected):
                 if any(t in protected for t in targets) or (not refs and current in protected):
                     hits.append(seg)
     return hits
+
+
+# ---------------------------------------------------------------- travas por feature (v2) -----
+#
+# Desde a v2.0 cada feature tem a sua trava, guardada no diretório COMUM do git
+# (`git rev-parse --git-common-dir`/sdd-locks/<feature>.json). Esse diretório é compartilhado
+# por todas as worktrees do mesmo clone e nunca é versionado — é o que deixa várias features
+# rodarem em paralelo, uma por worktree, sem uma sessão atropelar a outra.
+# O `.sdd/lock` antigo (v1) continua valendo como trava da worktree onde está.
+
+LOCK_TTL = 8 * 3600
+
+
+def locks_dir(root):
+    common = git(root, "rev-parse", "--git-common-dir")
+    if not common:
+        return os.path.join(root, ".sdd", "locks")  # sem git: guarda no próprio projeto
+    if not os.path.isabs(common):
+        common = os.path.join(root, common)
+    return os.path.join(os.path.abspath(common), "sdd-locks")
+
+
+def _same_path(a, b):
+    try:
+        return os.path.realpath(a) == os.path.realpath(b)
+    except Exception:
+        return a == b
+
+
+def all_locks(root):
+    """Todas as travas vivas: as por feature (v2) e a .sdd/lock legada desta worktree."""
+    out = []
+    d = locks_dir(root)
+    if os.path.isdir(d):
+        for name in sorted(os.listdir(d)):
+            if name.endswith(".json"):
+                lk = read_json(os.path.join(d, name))
+                if isinstance(lk, dict):
+                    lk.setdefault("_path", os.path.join(d, name))
+                    out.append(lk)
+    legacy = read_json(os.path.join(root, ".sdd", "lock"))
+    if isinstance(legacy, dict):
+        legacy.setdefault("worktree", root)
+        legacy["_path"] = os.path.join(root, ".sdd", "lock")
+        legacy["_legacy"] = True
+        out.append(legacy)
+    return out
+
+
+def is_expired(lock, now=None):
+    import time as _t
+    ts = lock.get("ts", 0) or 0
+    return bool(ts) and ((now or _t.time()) - float(ts)) > LOCK_TTL
+
+
+def locks_for_worktree(root):
+    return [lk for lk in all_locks(root) if _same_path(lk.get("worktree") or root, root)]
+
+
+def active_lock_for_branch(root, branch):
+    """A trava viva desta worktree que pertence à branch atual, ou None."""
+    if not branch:
+        return None
+    for lk in locks_for_worktree(root):
+        if lk.get("branch") == branch and not is_expired(lk):
+            return lk
+    return None

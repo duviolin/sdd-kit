@@ -1,17 +1,11 @@
 # STATE — todo-api
 
-- **Atualizado:** 2026-12-15 12:00
+- **Atualizado:** 2026-12-15 12:20
 
-## Em execução (LOCK)
+## Em execução
 
-- **Feature:**    nenhuma
-- **Etapa:**      —
-- **Branch:**     —
-- **Status:**     free
-- **Dono:**       —
-- **Task atual:** —
-- **Início:**     —
-- **Próxima ação:** pedir a spec 002 (concluir tarefa)
+| Feature | Etapa | Task | Branch | Worktree | Status | Próxima ação |
+|---------|-------|------|--------|----------|--------|--------------|
 
 ## Fila
 

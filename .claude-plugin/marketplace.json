@@ -10,8 +10,8 @@
     {
       "name": "sdd-kit",
       "source": ".",
-      "description": "Spec-Driven Development portátil: 10 skills sdd-* + templates, guidelines, relatório de métricas, trava de execução e garantias opcionais (use o kit, merge só com palavra do humano), com auditoria persistida no repo.",
-      "version": "1.4.0",
+      "description": "Spec-Driven Development portátil: 11 skills sdd-* (com modo leve para bug) + templates, guidelines, relatório de métricas, trava por feature, features em paralelo e garantias opcionais (use o kit, merge só com palavra do humano), com auditoria persistida no repo.",
+      "version": "2.0.0",
       "category": "workflow",
       "keywords": ["sdd", "spec-driven-development", "workflow", "qa"]
     }

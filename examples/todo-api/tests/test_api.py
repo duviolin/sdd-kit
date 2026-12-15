@@ -57,3 +57,12 @@ def test_ca4_json_invalido_devolve_400(app):
 
 def test_rota_desconhecida_devolve_404(app):
     assert app.handle("GET", "/nada", b"")[0] == 404
+
+
+# ---- quick 002: barra final na rota ------------------------------------------------------------
+
+def test_q002_barra_final_e_query_string_sao_aceitas(app):
+    post(app, {"title": "A"})
+    assert app.handle("GET", "/tasks/", b"") == (200, [{"id": 1, "title": "A", "done": False}])
+    assert app.handle("GET", "/tasks?x=1", b"")[0] == 200
+    assert app.handle("POST", "/tasks/", b'{"title": "B"}')[0] == 201

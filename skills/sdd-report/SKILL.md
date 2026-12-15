@@ -43,7 +43,9 @@ Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **nã
    - `hh:mm` a partir dos segundos; `R$` a partir de `US$ × fx_to_brl` (se `fx_to_brl` != null).
    - **custo por task** = custo / nº de tasks entregues.
    - **% pensar vs executar** = custo das fases de decisão (constitution, discovery, requirements,
-     design, acceptance) sobre o total, vs execução (backlog, analyze, delivery) + registro (state).
+     design, acceptance) sobre o total, vs execução (backlog, analyze, delivery, quick) + registro (state).
+   - **perfil de modelo** ativo (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py models`), para
+     quem ler o relatório saber se o custo veio do `economico`, `equilibrado` ou `maximo`.
 4. **Ler os números, não só listar.** No resumo executivo, dizer o que a métrica significa
    (ex.: "78% do gasto foi em decisão → o erro foi decidido no texto, barato").
 
@@ -57,3 +59,10 @@ Tudo é **local**: lê só `~/.claude/projects/...` e arquivos do projeto; **nã
   que faltou** — não bloquear.
 - O `report.md` é um registro auditável; deve se sustentar sozinho, sem depender da conversa.
 - Não altera artefatos de outras skills; só escreve `report.md`. Não precisa de lock nem de branch dona.
+
+## Modelo da fase
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model report`. Se a saída disser `delegate`, o usuário escolheu outro modelo
+para esta fase (perfil ou override em `.sdd/config.json`): fazer o trabalho da fase num subagente
+(ferramenta Agent) com o modelo indicado, passando este arquivo e os caminhos dos artefatos, e
+revisar o resultado antes de mostrar ao humano. Se disser `inline`, seguir normalmente.

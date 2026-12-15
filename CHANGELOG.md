@@ -13,6 +13,45 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 A versão fica em `.claude-plugin/plugin.json` e em `.claude-plugin/marketplace.json`, sempre
 iguais (a CI confere), e cada versão publicada ganha uma tag `vX.Y.Z`.
 
+## [2.0.0] — 2026-12-15
+
+Modos de trabalho. É MAJOR porque muda o formato da trava e do `state.md`; veja "Migração".
+
+### Adicionado
+- **`sdd-quick`** — modo leve para bug e ajuste pequeno: problema em um parágrafo, teste
+  vermelho, correção, prova verde, gates e registro em `quick.md`, sem design nem backlog. A
+  triagem é automática (até 2 arquivos de código, sem contrato público, provável com um teste) e
+  ele escala para o fluxo completo se a mudança crescer. Template `quick.md`.
+- **Autonomia configurável** — `autonomy` (`task` | `phase` | `acceptance`, padrão `task`) para o
+  fluxo completo e `quick_autonomy` (padrão `acceptance`, ou seja, para só no aceite) para o leve.
+  A aprovação dos requisitos nunca é pulada.
+- **Paralelismo** — trava por feature no diretório comum do git (vista por todas as worktrees),
+  `sddctl.py lock acquire|update|release`, `status` (todas as worktrees), `worktree` (cria a
+  worktree da nova feature) e `max_parallel`. Tasks `[P]` podem ir para subagentes em paralelo.
+- **Modelo por fase configurável** — perfis `economico` (~55% do custo), `equilibrado` (padrão,
+  o atual) e `maximo` (~145%), com override por fase (`models`). Quando o modelo configurado
+  difere do padrão, a fase roda num subagente com ele. O `sdd-constitution` pergunta o perfil na
+  primeira configuração; o `sdd-state` troca por linguagem natural ("usa o perfil econômico",
+  "põe opus no delivery") e mostra o perfil ativo. `sddctl.py set`, `models`, `model`.
+- **Spec viva opcional** — `living_docs` (ex.: `docs/features`): o aceite atualiza a página da
+  capacidade com o comportamento atual. Template `feature-doc.md`.
+- **Extensões do projeto** — gates em `.sdd/gates/*.md` (checklists por fase, bloqueantes ou não,
+  como o P7 de segurança do Clave) e guidelines próprias em `.sdd/guidelines/`. `sddctl.py gates`
+  e template `gate.md`. Seções "Gates do projeto" e "Spec viva" no `acceptance.md`.
+- Exemplo `todo-api` ganhou um bug resolvido pelo modo leve (`002`), um gate de segurança e a
+  spec viva `docs/features/tarefas.md`.
+
+### Alterado
+- `state.md` passa a ter uma tabela "Em execução" (uma linha por feature ativa).
+- `sdd-report` conta transcripts de subagentes e a fase `quick`, e cita o perfil de modelo.
+- Todas as skills consultam `sddctl.py model <fase>` e delegam quando o usuário escolheu outro modelo.
+
+### Migração
+- A trava sai de `.sdd/lock` e vai para `.git/sdd-locks/<feature>.json` (via `sddctl.py lock`).
+  Um `.sdd/lock` antigo continua sendo respeitado até ser liberado; não é preciso fazer nada.
+- `state.md`: troque o bloco "Em execução (LOCK)" pela tabela do novo template quando for mexer
+  nele (o `sdd-state` faz isso ao adquirir a próxima trava).
+
 ## [1.4.0] — 2026-12-15
 
 Lições do Clave levadas de volta para o kit.
@@ -78,5 +117,6 @@ Lições do Clave levadas de volta para o kit.
 - Primeira versão pública: 9 skills `sdd-*`, templates, guidelines, hook `sdd-lock` e
   marketplace do Claude Code.
 
+[2.0.0]: https://github.com/duviolin/sdd-kit/compare/v1.4.0...v2.0.0
 [1.4.0]: https://github.com/duviolin/sdd-kit/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/duviolin/sdd-kit/compare/c8bc42e...v1.3.0

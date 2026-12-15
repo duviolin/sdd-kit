@@ -32,3 +32,10 @@ Cria/atualiza `architecture.md` na raiz do projeto: visão técnica **real e atu
   CONTRIBUTING, padrões do código) em "Restrições e convenções" — o SDD deve segui-las.
 - Não inventar arquitetura desejada; descrever a que existe, marcando gaps como tal.
 - Próximo passo natural: `sdd-requirements`.
+
+## Modelo da fase
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model discovery`. Se a saída disser `delegate`, o usuário escolheu outro modelo
+para esta fase (perfil ou override em `.sdd/config.json`): fazer o trabalho da fase num subagente
+(ferramenta Agent) com o modelo indicado, passando este arquivo e os caminhos dos artefatos, e
+revisar o resultado antes de mostrar ao humano. Se disser `inline`, seguir normalmente.

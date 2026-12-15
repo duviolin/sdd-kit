@@ -4,7 +4,7 @@
 [![versão](https://img.shields.io/github/v/tag/duviolin/sdd-kit?label=vers%C3%A3o&sort=semver)](CHANGELOG.md)
 [![licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
 
-Conjunto de **10 skills** (`sdd-*`) + **templates** + **guidelines** + **hook de trava** que
+Conjunto de **11 skills** (`sdd-*`) + **templates** + **guidelines** + **hook de trava** que
 padronizam Spec-Driven Development em **qualquer projeto**, com auditoria persistida no próprio repo.
 
 Documentação visual: **[docs/index.html](docs/index.html)** (abra no navegador).
@@ -47,8 +47,8 @@ sdd-kit/
 ├── .claude-plugin/
 │   ├── plugin.json         # manifesto do plugin
 │   └── marketplace.json    # manifesto do marketplace (source ".")
-├── skills/                 # as 10 skills sdd-* (viram /sdd-kit:sdd-*)
-│   └── sdd-{constitution,discovery,requirements,design,backlog,analyze,delivery,acceptance,state,report}/SKILL.md
+├── skills/                 # as 11 skills sdd-* (viram /sdd-kit:sdd-*)
+│   └── sdd-{constitution,discovery,requirements,design,backlog,analyze,delivery,acceptance,quick,state,report}/SKILL.md
 ├── hooks/
 │   └── hooks.json          # registra a trava PreToolUse (sdd-lock)
 ├── sdd/                    # assets referenciados via ${CLAUDE_PLUGIN_ROOT}/sdd
@@ -72,13 +72,25 @@ sdd-constitution → sdd-discovery → sdd-requirements → [APROVAÇÃO HUMANA]
                                                                                                         (⟳ 1 task → prova → seu ok → próxima)
 ```
 
-Você aprova em **dois momentos**: no pedido (`sdd-requirements` sempre para e espera o "aprovado")
-e **a cada task** — `sdd-delivery` fecha uma task com a prova, para, e só segue pra próxima com o seu
-ok. Assim o desvio aparece cedo, não no fim.
+Para **bug e ajuste pequeno** há um caminho curto, o **`sdd-quick`**: um parágrafo de problema,
+teste vermelho, correção, prova verde e registro em `quick.md`, sem design nem backlog. A skill
+decide sozinha qual caminho usar pelo tamanho do pedido e escala para o fluxo completo se a
+mudança crescer.
 
-`sdd-state` é transversal: mantém `state.md` (curto: o que está rodando, onde paramos, a fila),
-`.sdd/lock` (uma feature ativa por vez) e `specs/HISTORY.md` (o passado, append-only). O hook
-`sdd-lock` reforça a trava bloqueando escrita fora da branch dona, inclusive por Bash.
+```
+sdd-quick:  problema → vermelho → correção → verde → gates → quick.md   (para só no fim, por padrão)
+```
+
+No fluxo completo, você aprova em **dois momentos**: no pedido (`sdd-requirements` sempre para e espera o "aprovado")
+e **a cada task** — `sdd-delivery` fecha uma task com a prova, para, e só segue pra próxima com o seu
+ok. Assim o desvio aparece cedo, não no fim. Quer menos paradas? A **autonomia** é configurável:
+`task` (padrão, para a cada task), `phase` (para no fim do delivery) ou `acceptance` (só no
+veredito). A aprovação do pedido nunca é pulada.
+
+`sdd-state` é transversal: mantém as **travas por feature**, o `state.md` (curto: o que está
+rodando, onde paramos, a fila) e o `specs/HISTORY.md` (o passado, append-only). Várias features
+podem andar **em paralelo**, cada uma na sua worktree (`sddctl.py worktree`); o hook `sdd-lock`
+impede que uma sessão escreva na worktree de outra feature, inclusive por Bash.
 
 ## Garantias opcionais do projeto
 
@@ -88,10 +100,17 @@ Ligadas em `.sdd/config.json` (crie com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scrip
 - **`merge_guard`** — merge só depois que o **humano** escrever "mergeia" (ou outra palavra
   configurada). Um hook lê o que a pessoa digitou; o modelo não consegue se autorizar.
 - **`numbering`** — specs numeradas sem colisão entre branches paralelas (`seq`) ou por data (`date`).
+- **`autonomy`** / **`quick_autonomy`** — onde o fluxo para (`task`, `phase`, `acceptance`).
+- **`model_profile`** / **`models`** — perfil de modelo e ajuste por fase.
+- **`max_parallel`** — quantas features podem rodar em paralelo.
+- **`living_docs`** — **spec viva**: o aceite atualiza `docs/features/<capacidade>.md` com o
+  comportamento atual.
+- **Gates do projeto** — checklists em `.sdd/gates/*.md` (ex.: segurança) que o kit aplica nas
+  fases que você escolher, sem editar o kit. Modelo em `sdd/templates/gate.md`.
 
 Detalhes e todas as chaves em [`sdd/README.md`](sdd/README.md#configuração-do-projeto-sddconfigjson).
 
-## Modelo por fase (troca automática)
+## Modelo por fase (troca automática, com perfis)
 
 Cada skill declara no frontmatter (`model:`) o modelo do Claude indicado pra fase — **Opus** pensa
 (constitution, discovery, requirements, design, acceptance), **Sonnet** executa (backlog, analyze,
@@ -99,6 +118,15 @@ delivery) e **Haiku** anota (state). O Claude Code troca sozinho ao disparar a s
 próximo prompt. Não há cadeia de fallback: se você não tiver o modelo, ele **mantém o da sessão**
 (não quebra) — por isso rode a sessão no melhor modelo que você tem, que o fallback já fica bom. O
 racional completo, a estratégia de fallback e como desligar/ajustar estão em `sdd/guidelines/model-selection.md`.
+
+Esse é o perfil **equilibrado**, o padrão recomendado. Dá para trocar por **`economico`** (~55% do
+custo: Sonnet nas decisões, Haiku no mecânico) ou **`maximo`** (~145%: Opus em quase tudo), e
+ainda ajustar fases soltas por cima do perfil. O `sdd-constitution` pergunta na primeira vez; depois
+é só pedir: "usa o perfil econômico", "põe opus no delivery". Fica em `.sdd/config.json`:
+
+```json
+{ "model_profile": "economico", "models": { "design": "opus" } }
+```
 
 ## Métricas & relatório (`sdd-report`)
 

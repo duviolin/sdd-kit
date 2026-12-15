@@ -53,7 +53,7 @@ def test_init_cria_config_e_gitignore(git_repo):
     assert cfg["require_sdd"] is False and cfg["numbering"] == "seq"
     assert ".sdd/lock" in (git_repo / ".gitignore").read_text()
     ctl(git_repo, "init")  # idempotente
-    assert (git_repo / ".gitignore").read_text().count(".sdd/lock") == 1
+    assert (git_repo / ".gitignore").read_text().splitlines().count(".sdd/lock") == 1
 
 
 def test_config_le_chave(git_repo):

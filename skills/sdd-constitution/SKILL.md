@@ -26,6 +26,16 @@ feature herda. É o documento que gateia `sdd-requirements`, `sdd-design`, `sdd-
 3. Preencher a partir de `${CLAUDE_PLUGIN_ROOT}/sdd/templates/constitution.md`. Cada princípio deve ser
    **verificável** (dá pra dizer objetivamente se foi violado).
 4. Escrever/atualizar `constitution.md` na raiz e registrar a versão no histórico.
+5. **Configuração do kit (só na primeira vez, se não existir `.sdd/config.json`):** rodar
+   `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py init` e fazer **uma** pergunta curta com as escolhas e o padrão recomendado:
+   - **Perfil de modelo:** `equilibrado` (recomendado — Opus decide, Sonnet executa, Haiku anota),
+     `economico` (Sonnet nas decisões, Haiku no mecânico; mais barato, menos criterioso) ou
+     `maximo` (Opus em quase tudo; mais caro). Gravar com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py set model_profile <perfil>`.
+   - **Autonomia do fluxo completo:** `task` (recomendado para começar), `phase` ou `acceptance`.
+   - Princípios que viram trava: "merge só com palavra do humano" → `set merge_guard true`;
+     "nada de código sem spec" → `set require_sdd true`.
+   Sem resposta, ficar com os padrões e dizer que dá para mudar depois por linguagem natural
+   ("usa o perfil econômico", "põe opus no delivery").
 
 ## Regras
 
@@ -34,3 +44,10 @@ feature herda. É o documento que gateia `sdd-requirements`, `sdd-design`, `sdd-
 - Só muda por decisão humana explícita, com bump de versão.
 - Mudança aqui pode invalidar specs/planos em aberto — sinalizar quando isso acontecer.
 - Próximo passo natural: `sdd-discovery` (ou direto `sdd-requirements`).
+
+## Modelo da fase
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model constitution`. Se a saída disser `delegate`, o usuário escolheu outro modelo
+para esta fase (perfil ou override em `.sdd/config.json`): fazer o trabalho da fase num subagente
+(ferramenta Agent) com o modelo indicado, passando este arquivo e os caminhos dos artefatos, e
+revisar o resultado antes de mostrar ao humano. Se disser `inline`, seguir normalmente.

@@ -24,8 +24,16 @@ Valida a entrega de `specs/<NNN>-<slug>/` contra o **diff da branch** e emite `a
    da `constitution.md`. Confirmar: todo CA provado? todo caminho de erro coberto? NFR
    (perf/segurança/acessibilidade) com evidência objetiva? Escopo entregue = escopo dos requisitos?
    Nada fora do escopo no diff? A entrega respeitou a `constitution.md`?
-5. Preencher `${CLAUDE_PLUGIN_ROOT}/sdd/templates/acceptance.md` e gravar `acceptance.md` com o **veredito**
+5. **Gates do projeto:** `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py gates acceptance` lista os checklists extras do projeto
+   (ex.: segurança). Conferir cada item contra o diff e registrar na seção "Gates do projeto".
+   Item de gate **bloqueante** não cumprido = `reprovado` (ou ressalva, se o gate disser `blocking: false`).
+6. Preencher `${CLAUDE_PLUGIN_ROOT}/sdd/templates/acceptance.md` e gravar `acceptance.md` com o **veredito**
    (`aprovado` / `aprovado-com-ressalvas` / `reprovado`).
+7. **Spec viva (opcional):** se `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py config living_docs` devolver uma pasta (ex.:
+   `"docs/features"`), e o veredito for aprovado, atualizar a página da capacidade afetada
+   (`<pasta>/<capacidade>.md`, a partir de `${CLAUDE_PLUGIN_ROOT}/sdd/templates/feature-doc.md`)
+   para descrever o comportamento **atual** do sistema, com link para esta spec em "Origem".
+   Atualizar, não duplicar: uma página por capacidade, várias specs apontando para ela.
 
 ## Regras
 
@@ -40,4 +48,11 @@ Valida a entrega de `specs/<NNN>-<slug>/` contra o **diff da branch** e emite `a
 
 ## Estado (lock)
 
-- Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **outra** feature estiver `in_progress`, parar e avisar. Ao iniciar/fechar esta etapa, atualizar o bloco LOCK do `state.md` e registrar o evento em `specs/HISTORY.md` com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py log <feature> <etapa> <evento>` (nunca no `state.md`).
+- Respeitar o protocolo do `sdd-state`: ler `state.md` antes de agir; se **esta worktree** já estiver presa a outra feature, parar e avisar (features em paralelo rodam cada uma na sua worktree). Ao iniciar/fechar esta etapa, atualizar a trava (`python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py lock update <feature> --phase <etapa> [--task ...]`) e a linha da feature no `state.md`, e registrar o evento em `specs/HISTORY.md` com `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py log <feature> <etapa> <evento>` (nunca no `state.md`).
+
+## Modelo da fase
+
+Rodar `python3 ${CLAUDE_PLUGIN_ROOT}/sdd/scripts/sddctl.py model acceptance`. Se a saída disser `delegate`, o usuário escolheu outro modelo
+para esta fase (perfil ou override em `.sdd/config.json`): fazer o trabalho da fase num subagente
+(ferramenta Agent) com o modelo indicado, passando este arquivo e os caminhos dos artefatos, e
+revisar o resultado antes de mostrar ao humano. Se disser `inline`, seguir normalmente.
